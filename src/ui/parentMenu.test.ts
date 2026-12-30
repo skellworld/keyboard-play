@@ -67,6 +67,17 @@ describe('createParentMenu controls', () => {
     expect(settings.get().cardOrder).toBe('fixed');
   });
 
+  it('lets the parent choose how long to play', () => {
+    const { settings, $ } = setup();
+    expect($<HTMLInputElement>('input[name="playMinutes"][value="10"]').checked).toBe(true);
+    const five = $<HTMLInputElement>('input[name="playMinutes"][value="5"]');
+
+    five.checked = true;
+    change(five);
+
+    expect(settings.get().playMinutes).toBe(5);
+  });
+
   it('applies the volume while the slider moves', () => {
     const { settings, $ } = setup();
     const volume = $<HTMLInputElement>('input[name="volume"]');

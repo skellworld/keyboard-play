@@ -87,6 +87,15 @@ describe('createHomeScreen', () => {
     expect(element.textContent).toContain('오른쪽 위 모서리');
   });
 
+  it('asks parents to play together, and not to use it for calming or before sleep', () => {
+    const text = render().element.textContent;
+
+    expect(text).toContain('함께 보며 이야기');
+    expect(text).toContain('달랠 때');
+    expect(text).toContain('잠들기 전');
+    expect(text).toContain('5·10·15분');
+  });
+
   it('explains Android screen pinning only on Android', () => {
     expect(render('android').element.textContent).toContain('앱 고정');
     expect(render('desktop').element.textContent).not.toContain('앱 고정');

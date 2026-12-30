@@ -17,6 +17,7 @@ const CUSTOM: Settings = {
   speechOn: false,
   touchOn: false,
   cardOrder: 'fixed',
+  playMinutes: 15,
 };
 
 function storageWith(value: string | null): Pick<Storage, 'getItem'> {
@@ -33,6 +34,7 @@ describe('DEFAULT_SETTINGS', () => {
       speechOn: true,
       touchOn: true,
       cardOrder: 'shuffled',
+      playMinutes: 10,
     });
   });
 });
@@ -51,6 +53,10 @@ describe('parseSettings', () => {
 
     expect(parseSettings(older)).toEqual({ ...CUSTOM, cardOrder: 'shuffled' });
     expect(parseSettings({ ...CUSTOM, cardOrder: 'random' }).cardOrder).toBe('shuffled');
+  });
+
+  it.each([undefined, 0, 7, '5', 9999])('plays for 10 minutes when the limit is %j', (minutes) => {
+    expect(parseSettings({ ...CUSTOM, playMinutes: minutes }).playMinutes).toBe(10);
   });
 
   it('replaces only the invalid fields with defaults', () => {

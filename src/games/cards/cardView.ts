@@ -44,6 +44,7 @@ export function createCardView(): CardView {
     element,
     show(scene: Scene, face, direction) {
       previous.disabled = !scene.previous;
+      next.disabled = !scene.next;
       announcer.textContent = scene.current.card?.word ?? FINISH_TEXT;
       stage.show(scene, face, direction);
     },

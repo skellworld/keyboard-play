@@ -38,6 +38,8 @@ export interface ScreenLock {
   /** 클릭·탭 처리 중에 불러야 한다 (전체화면 요청을 동기적으로 보낸다). */
   enter(): Promise<LockStatus>;
   exit(): Promise<void>;
+  /** 전체화면은 그대로 두고 화면이 저절로 꺼질 수 있게 한다 (다시 enter할 때까지). */
+  allowSleep(): void;
   isFullscreen(): boolean;
   status(): LockStatus;
   onFullscreenLost(callback: () => void): () => void;
@@ -60,6 +62,7 @@ export function createScreenLock(
   /** Wake Lock 요청마다 올라가는 번호. 늦게 도착한 옛 요청의 결과는 버린다. */
   let wakeGeneration = 0;
   let wanted = false;
+  let sleepAllowed = false;
   let exiting = false;
   const lostListeners = new Set<() => void>();
 
@@ -105,7 +108,7 @@ export function createScreenLock(
     await releaseWake();
     try {
       const handle = await nav.wakeLock.request('screen');
-      if (generation !== wakeGeneration || !wanted) {
+      if (generation !== wakeGeneration || !wanted || sleepAllowed) {
         await handle.release().catch(() => undefined);
         return 'off';
       }
@@ -152,7 +155,7 @@ export function createScreenLock(
 
   // 화면이 숨겨지면 브라우저가 Wake Lock을 풀기 때문에 다시 보일 때 새로 받는다.
   const onVisibilityChange = (): void => {
-    if (wanted && doc.visibilityState === 'visible') {
+    if (wanted && !sleepAllowed && doc.visibilityState === 'visible') {
       void requestWake().then((wakeLock) => {
         if (wanted) {
           current = { ...current, wakeLock };
@@ -167,6 +170,7 @@ export function createScreenLock(
   return {
     async enter() {
       wanted = true;
+      sleepAllowed = false;
       const fullscreenRequest = startFullscreen(); // await 전에 보내야 사용자 동작으로 인정된다
       const fullscreen = await fullscreenRequest;
       if (!wanted) {
@@ -188,6 +192,11 @@ export function createScreenLock(
       return current;
     },
     exit: releaseAll,
+    allowSleep() {
+      sleepAllowed = true;
+      current = { ...current, wakeLock: 'off' };
+      void releaseWake();
+    },
     isFullscreen: () => doc.fullscreenElement !== null,
     status: () => current,
     onFullscreenLost(callback) {

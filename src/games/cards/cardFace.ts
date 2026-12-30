@@ -22,6 +22,7 @@ export interface CardPiece {
 }
 
 const HALF_TURN_DEG = 180;
+const AGAIN_TEXT = '한 번 더';
 const FINISH_STARS = ['⭐', '🌟', '⭐', '🌟', '⭐'];
 
 /** 버튼이 하는 일을 적어 둔다. 누른 자리에서 할 일을 찾을 때 actionAt이 읽는다. */
@@ -153,16 +154,14 @@ export function createWordCard(card: WordCard, firstFace: CardFace): CardPiece {
   };
 }
 
-/** "다 봤어요!"도 카드 한 장으로 다룬다. 뒤집을 뒷면은 없다. */
+/** "다 봤어요!"도 카드 한 장으로 다룬다. 뒤집을 뒷면은 없고, 버튼을 눌러야만 이어서 본다. */
 export function createFinishCard(): CardPiece {
-  const element = actionButton(
-    'stage-card cards__finish',
-    'next',
-    `${FINISH_TEXT} 처음부터 다시 보기`,
-  );
+  const element = el('div', 'stage-card cards__finish');
   const stars = el('span', 'cards__stars');
   stars.append(...FINISH_STARS.map((star) => el('span', 'cards__star', star)));
-  element.append(stars, el('span', 'cards__finish-text', FINISH_TEXT));
+  const again = actionButton('cards__again', 'again', AGAIN_TEXT);
+  again.textContent = AGAIN_TEXT;
+  element.append(stars, el('span', 'cards__finish-text', FINISH_TEXT), again);
   const nothing = (): void => undefined;
   return { element, setFace: nothing, tilt: nothing, turnOver: nothing, turnBack: nothing };
 }

@@ -2,7 +2,7 @@ import type { CardOrder } from '../games/cards/deck';
 import type { DisplayMode, LetterCase } from '../games/keyboard/keymap';
 import type { FeatureState, LockStatus } from '../lock/screenLock';
 import type { LiveSettings } from '../settings/liveSettings';
-import type { Settings } from '../settings/settingsStore';
+import { PLAY_MINUTES, type PlayMinutes, type Settings } from '../settings/settingsStore';
 import { button, el } from './dom';
 
 export type VoiceState = 'available' | 'missing';
@@ -44,6 +44,9 @@ const CARD_ORDER_OPTIONS: ReadonlyArray<readonly [CardOrder, string]> = [
   ['shuffled', '섞어서'],
   ['fixed', '정해진 순서'],
 ];
+const PLAY_MINUTES_OPTIONS = PLAY_MINUTES.map(
+  (minutes) => [String(minutes), `${minutes}분`] as const,
+);
 const TOGGLES: ReadonlyArray<readonly [ToggleName, string]> = [
   ['soundOn', '효과음'],
   ['speechOn', '소리 내어 읽어주기'],
@@ -113,6 +116,8 @@ function patchFrom(input: HTMLInputElement): Partial<Settings> | null {
       return input.checked ? { letterCase: input.value as LetterCase } : null;
     case 'cardOrder':
       return input.checked ? { cardOrder: input.value as CardOrder } : null;
+    case 'playMinutes':
+      return input.checked ? { playMinutes: Number(input.value) as PlayMinutes } : null;
     case 'volume':
       return { volume: Number(input.value) / 100 };
     case 'soundOn':
@@ -135,6 +140,7 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
   TOGGLES.forEach(([name, label]) => toggles.append(toggle(name, label)));
   toggles.append(volumeSlider());
   form.append(
+    radioGroup('playMinutes', '한 번에 노는 시간', PLAY_MINUTES_OPTIONS),
     radioGroup('mode', '키보드 놀이: 보여 줄 글자', MODE_OPTIONS),
     radioGroup('letterCase', '키보드 놀이: 영어 글자', CASE_OPTIONS),
     radioGroup('cardOrder', '낱말 카드: 나오는 순서', CARD_ORDER_OPTIONS),
@@ -205,7 +211,8 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
     const current = options.settings.get();
     form.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
       if (input.type === 'radio') {
-        input.checked = current[input.name as 'mode' | 'letterCase' | 'cardOrder'] === input.value;
+        const name = input.name as 'mode' | 'letterCase' | 'cardOrder' | 'playMinutes';
+        input.checked = String(current[name]) === input.value;
       } else if (input.type === 'checkbox') {
         input.checked = current[input.name as ToggleName];
       } else if (input.name === 'volume') {

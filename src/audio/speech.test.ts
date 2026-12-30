@@ -195,4 +195,48 @@ describe('createSpeaker', () => {
 
     expect(() => speakerFor(synth).speak('기역', 1)).not.toThrow();
   });
+
+  describe('knowing when the word has ended', () => {
+    const settled = async (promise: Promise<void>) => {
+      const done = vi.fn();
+      void promise.then(done);
+      await vi.advanceTimersByTimeAsync(0);
+      return done.mock.calls.length > 0;
+    };
+
+    it.each(['onend', 'onerror'] as const)('waits for %s of the speech', async (event) => {
+      const { synth } = fakeSynth([voice('Heami', 'ko-KR')]);
+      const spoken = speakerFor(synth).speak('기역', 1);
+      expect(await settled(spoken)).toBe(false);
+
+      synth.speak.mock.calls[0]?.[0][event]?.();
+
+      expect(await settled(spoken)).toBe(true);
+    });
+
+    it('ends the older word when a newer one or stop cuts it off', async () => {
+      const { synth } = fakeSynth([voice('Heami', 'ko-KR')]);
+      const speaker = speakerFor(synth);
+      const older = speaker.speak('기역', 1);
+      const newer = speaker.speak('니은', 1);
+
+      synth.speak.mock.calls[0]?.[0].onend?.(); // 끊긴 소리의 늦은 알림
+      expect(await settled(older)).toBe(true);
+      expect(await settled(newer)).toBe(false);
+      speaker.stop();
+
+      expect(await settled(newer)).toBe(true);
+    });
+
+    it('does not keep anyone waiting when nothing can be spoken', async () => {
+      const { synth } = fakeSynth([voice('Heami', 'ko-KR')]);
+      synth.speak.mockImplementation(() => {
+        throw new Error('not allowed');
+      });
+
+      expect(await settled(speakerFor(synth).speak('기역', 1))).toBe(true);
+      expect(await settled(speakerFor(synth).speak('기역', 0))).toBe(true);
+      expect(await settled(createSpeaker(null, makeUtterance).speak('기역', 1))).toBe(true);
+    });
+  });
 });

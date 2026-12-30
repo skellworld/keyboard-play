@@ -1,14 +1,18 @@
 import type { Point } from '../../input/holdDetector';
 
 /** 카드 조작 규칙 (순수 함수): 키·손짓 → 다음 / 이전 / 뒤집기 / 다시 듣기, 연타 제한. */
-/** turn: 그림 면과 큰 낱말 면을 바꾼다. repeat: 낱말 다시 듣기. */
-export type CardAction = 'next' | 'previous' | 'turn' | 'repeat' | 'change';
+/** turn: 그림 면과 큰 낱말 면을 바꾼다. repeat: 낱말 다시 듣기. again: 다 본 뒤 한 번 더. */
+export type CardAction = 'next' | 'previous' | 'turn' | 'repeat' | 'change' | 'again';
 export type Gesture = 'next' | 'previous' | 'turn' | 'tap';
 /** across: 옆으로 (넘기기), along: 위아래로 (뒤집기) */
 export type DragAxis = 'across' | 'along';
 
-/** 넘기거나 뒤집은 뒤 이 시간 동안은 다시 바꾸지 않는다: 마구 눌러도 카드마다 볼 시간이 생긴다. */
+/** 넘기거나 뒤집은 뒤 이 시간 동안은 다시 뒤집지 않는다. */
 export const FLIP_INTERVAL_MS = 700;
+/** 낱말을 다 읽은 뒤 이만큼 지나야 다른 카드로 넘어간다: 마구 눌러도 낱말을 듣고 볼 시간이 생긴다. */
+export const PAUSE_AFTER_WORD_MS = 1000;
+/** 다 읽었다는 알림이 안 오는 기기에서도 이만큼 지나면 넘길 수 있다. */
+export const READING_LIMIT_MS = 4000;
 /** 이만큼 움직이면 밀기로 본다. 더 짧으면 손가락이 흔들린 탭이다. */
 export const SWIPE_MIN_PX = 48;
 /** 이만큼 움직이면 카드가 손가락을 따라오기 시작한다. */
@@ -77,4 +81,17 @@ export function gestureBetween(
 
 export function canFlip(shownAt: number, now: number): boolean {
   return now - shownAt >= FLIP_INTERVAL_MS;
+}
+
+/** 낱말 읽기. 아직 읽는 중이면 endedAt이 null이다. */
+export interface Reading {
+  readonly startedAt: number;
+  readonly endedAt: number | null;
+}
+
+/** 다른 카드로 넘어가도 되는지: 낱말을 다 듣고 잠깐 지났는지 */
+export function canMoveOn({ startedAt, endedAt }: Reading, now: number): boolean {
+  return endedAt === null
+    ? now - startedAt >= READING_LIMIT_MS
+    : now - endedAt >= PAUSE_AFTER_WORD_MS;
 }

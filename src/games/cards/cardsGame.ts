@@ -3,15 +3,17 @@ import { cardsIn, type CardChoice } from './cardData';
 import type { CardFace } from './cardFace';
 import {
   canFlip,
+  canMoveOn,
   cardActionForKey,
   dragAxis,
   gestureBetween,
   type CardAction,
   type DragAxis,
+  type Reading,
 } from './cardInput';
 import type { Direction, Scene, Slide } from './cardStage';
 import { actionAt, createCardView, preloadPhoto } from './cardView';
-import { createDeck, currentCard, goNext, goPrevious, type Deck } from './deck';
+import { createSets, currentCard, goNext, goPrevious, type Deck } from './deck';
 
 /** 낱말 카드: 고른 분야의 카드를 한 장씩 보여 주고 읽는다. 만들면 바로 첫 카드가 나온다. */
 export function createCardsGame(
@@ -22,22 +24,40 @@ export function createCardsGame(
   const { feedback, getSettings, now, random } = context;
   const cards = cardsIn(choice);
   const view = createCardView();
-  let deck = freshDeck();
+  /** 이번에 섞은 카드 가운데 아직 안 본 묶음들 */
+  let waiting: readonly Deck[] = [];
+  let deck = nextSet();
   /** 지금 보여 주는 면. 다음 카드로 넘겨도 다시 뒤집을 때까지 그대로다. */
   let face: CardFace = 'picture';
-  /** 지금 카드가 나타난 시각 (연타 제한용) */
+  /** 지금 카드가 나타나거나 뒤집힌 시각 (연타 제한용) */
   let shownAt = 0;
+  /** 마지막으로 읽은 낱말. 다 들을 때까지 다른 카드로 넘기지 않는다. */
+  let reading: Reading = { startedAt: 0, endedAt: 0 };
   /** 화면을 누르고 있는 손가락들. 따로 따라가서, 손바닥이 함께 닿아 있어도 밀 수 있다. */
   let pressed: ReadonlyMap<number, GamePointer> = new Map();
   /** 카드를 끌고 있는 손가락. 한 번에 하나뿐이고, 처음 끈 방향으로만 움직인다. */
   let drag: { readonly id: number; readonly axis: DragAxis } | null = null;
-  /** 몇 번째로 섞은 묶음인지: 다시 섞은 뒤의 같은 자리 카드와 구분한다. */
+  /** 몇 번째 묶음인지: 다른 묶음의 같은 자리 카드와 구분한다. */
   let round = 0;
 
-  function freshDeck(): Deck {
+  /** 다음에 볼 묶음. 모든 카드를 다 봤으면 다시 섞는다. */
+  function nextSet(): Deck {
     // 숫자는 세는 순서가 중요해서 섞지 않는다.
     const order = choice === 'number' ? 'fixed' : getSettings().cardOrder;
-    return createDeck(cards, order, random);
+    const sets = waiting.length > 0 ? waiting : createSets(cards, order, random);
+    waiting = sets.slice(1);
+    return sets[0] as Deck;
+  }
+
+  /** 낱말을 다 읽을 때까지 기다린다. 그사이 다른 낱말을 읽기 시작했으면 옛 알림은 버린다. */
+  function listen(ended: Promise<void>): void {
+    const mine: Reading = { startedAt: now(), endedAt: null };
+    reading = mine;
+    void ended.then(() => {
+      if (reading === mine) {
+        reading = { ...mine, endedAt: now() };
+      }
+    });
   }
 
   function slideAt(index: number): Slide | undefined {
@@ -68,8 +88,9 @@ export function createCardsGame(
     view.show(scene(), face, direction);
     const card = currentCard(deck);
     if (card) {
-      feedback.card(card.word);
+      listen(feedback.card(card.word));
     } else {
+      reading = { startedAt: shownAt, endedAt: shownAt };
       feedback.silence();
       feedback.burst();
     }
@@ -102,22 +123,21 @@ export function createCardsGame(
     forgetDrag();
     shownAt = now();
     view.turnOver(face);
-    feedback.word(card.word);
+    listen(feedback.word(card.word));
   }
 
   function flip(direction: Direction): void {
-    if (!canFlip(shownAt, now())) {
-      return;
+    const target = direction === 'next' ? goNext(deck) : goPrevious(deck);
+    if (target !== deck && canMoveOn(reading, now())) {
+      show(target, direction);
     }
-    const finished = currentCard(deck) === null;
-    if (direction === 'next') {
-      round += finished ? 1 : 0;
-      show(finished ? freshDeck() : goNext(deck), direction);
-      return;
-    }
-    const previous = goPrevious(deck);
-    if (previous !== deck) {
-      show(previous, direction);
+  }
+
+  /** 다 본 뒤 다음 묶음을 시작한다. 키나 밀기로는 시작하지 않아 여기서 멈출 수 있다. */
+  function startNextSet(): void {
+    if (currentCard(deck) === null && canMoveOn(reading, now())) {
+      round += 1;
+      show(nextSet(), 'next');
     }
   }
 
@@ -130,13 +150,17 @@ export function createCardsGame(
       turn();
       return;
     }
+    if (action === 'again') {
+      startNextSet();
+      return;
+    }
     if (action === 'change') {
       onChangeCards();
       return;
     }
     const card = currentCard(deck);
     if (action === 'repeat' && card) {
-      feedback.word(card.word);
+      listen(feedback.word(card.word));
     }
   }
 
@@ -158,11 +182,12 @@ export function createCardsGame(
     },
     handlePointerMove(pointer) {
       const from = pressed.get(pointer.id);
-      if (!from || (drag && drag.id !== pointer.id) || !canFlip(shownAt, now())) {
+      if (!from || (drag && drag.id !== pointer.id)) {
         return;
       }
       const axis = drag?.axis ?? dragAxis(from, pointer);
-      if (axis) {
+      const ready = axis === 'across' ? canMoveOn(reading, now()) : canFlip(shownAt, now());
+      if (axis && ready) {
         drag = { id: pointer.id, axis };
         view.hold(axis, { x: pointer.x - from.x, y: pointer.y - from.y });
       }

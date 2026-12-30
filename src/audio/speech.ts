@@ -14,6 +14,8 @@ export interface UtteranceLike {
   rate: number;
   pitch: number;
   volume: number;
+  onend?: (() => void) | null;
+  onerror?: (() => void) | null;
 }
 
 export interface SpeechSynthLike {
@@ -29,8 +31,11 @@ export interface SpeechSynthLike {
 }
 
 export interface Speaker {
-  /** volume: 0 ~ 1 */
-  speak(text: string, volume: number): void;
+  /**
+   * volume: 0 ~ 1. 다 읽었거나, 끊겼거나, 읽지 못하면 끝난다.
+   * 끝을 알려 주지 않는 기기도 있으니 끝없이 기다리면 안 된다.
+   */
+  speak(text: string, volume: number): Promise<void>;
   /** 한국어 음성이 목록에 있는지 (부모 메뉴 표시용) */
   hasVoice(): boolean;
   /** 지금 읽는 것과 기다리는 것을 바로 멈춘다 (읽어주기 끔, 화면 숨김). */
@@ -53,7 +58,7 @@ function defaultSynth(): SpeechSynthLike | null {
 }
 
 function defaultUtterance(text: string): UtteranceLike {
-  return new SpeechSynthesisUtterance(text);
+  return new SpeechSynthesisUtterance(text) as UtteranceLike;
 }
 
 /** 한국어 음성 중 기기 내장(오프라인) 음성을 먼저 고른다. 'ko-KR', 'ko_KR' 모두 인식. */
@@ -73,6 +78,16 @@ export function createSpeaker(
   let restartTimer: ReturnType<typeof setTimeout> | undefined;
   // Chrome은 참조가 없는 발화를 읽는 도중 정리해 버릴 수 있어 마지막 발화를 붙잡아 둔다.
   const keepAlive: { utterance: UtteranceLike | null } = { utterance: null };
+  /** 지금 읽는 것이 끝나기를 기다리는 쪽에 알린다. */
+  let settle: () => void = () => undefined;
+
+  /** 앞에서 읽던 것은 끝난 것으로 치고, 새로 읽을 것의 끝을 기다린다. */
+  function waitForEnd(): Promise<void> {
+    settle();
+    return new Promise((resolve) => {
+      settle = resolve;
+    });
+  }
 
   function refreshVoice(): void {
     if (!synth) {
@@ -91,6 +106,7 @@ export function createSpeaker(
     if (!synth) {
       return;
     }
+    const end = settle;
     try {
       if (synth.paused) {
         synth.resume?.();
@@ -101,10 +117,12 @@ export function createSpeaker(
       utterance.rate = SPEECH_RATE;
       utterance.pitch = SPEECH_PITCH;
       utterance.volume = SPEECH_MAX_VOLUME * Math.min(1, volume);
+      utterance.onend = end;
+      utterance.onerror = end;
       keepAlive.utterance = utterance;
       synth.speak(utterance);
     } catch {
-      // 브라우저가 읽기를 거부해도(사용자 동작 전 등) 놀이는 계속된다.
+      end(); // 브라우저가 읽기를 거부해도(사용자 동작 전 등) 놀이는 계속된다.
     }
   }
 
@@ -128,19 +146,20 @@ export function createSpeaker(
     },
     speak(text, volume) {
       if (!synth || text.trim() === '' || !(volume > 0)) {
-        return;
+        return Promise.resolve();
       }
       if (!voice) {
         refreshVoice();
       }
       if (!voice && voicesListed) {
-        return;
+        return Promise.resolve();
       }
       const busy = synth.speaking === true || synth.pending === true || restartTimer !== undefined;
       clearRestart();
+      const ended = waitForEnd();
       if (!busy) {
         speakNow(text, volume);
-        return;
+        return ended;
       }
       try {
         synth.cancel();
@@ -151,6 +170,7 @@ export function createSpeaker(
         restartTimer = undefined;
         speakNow(text, volume);
       }, RESTART_DELAY_MS);
+      return ended;
     },
     stop() {
       clearRestart();
@@ -159,6 +179,7 @@ export function createSpeaker(
       } catch {
         // 멈추기 실패는 무시한다.
       }
+      settle();
     },
     dispose() {
       this.stop();

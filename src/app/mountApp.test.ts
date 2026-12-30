@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LockStatus, ScreenLock } from '../lock/screenLock';
+import { READING_LIMIT_MS } from '../games/cards/cardInput';
 import { mountApp } from './mountApp';
 
 const LOCKED: LockStatus = { fullscreen: 'on', keyboardLock: 'on', wakeLock: 'on' };
@@ -15,6 +16,7 @@ function fakeLock() {
       lost = callback;
       return () => undefined;
     },
+    allowSleep: vi.fn(),
     dispose: vi.fn(),
   };
   return { lock: lock as ScreenLock & typeof lock, loseFullscreen: () => lost?.() };
@@ -24,8 +26,8 @@ function fakeFeedback() {
   return {
     glyph: vi.fn(),
     burst: vi.fn(),
-    card: vi.fn(),
-    word: vi.fn(),
+    card: vi.fn((): Promise<void> => Promise.resolve()),
+    word: vi.fn((): Promise<void> => Promise.resolve()),
     unlock: vi.fn(),
     silence: vi.fn(),
     dispose: vi.fn(),
@@ -344,11 +346,11 @@ describe('mountApp flow', () => {
       expect(visible('.category-screen')).toBe(false);
       expect(word()).toBe('자동차');
 
-      clock += 700;
+      clock += READING_LIMIT_MS;
       key('keydown', 'ArrowRight');
       expect(word()).toBe('버스');
 
-      clock += 700;
+      clock += READING_LIMIT_MS;
       pointer('pointerdown', $('[data-place="current"]'), 600);
       pointer('pointermove', $('[data-place="current"]'), 500);
       expect($('[data-place="current"]').classList).toContain('is-held');
@@ -359,7 +361,7 @@ describe('mountApp flow', () => {
 
     it('drops a swipe the system cancelled', async () => {
       await startCards();
-      clock += 700;
+      clock += READING_LIMIT_MS;
 
       pointer('pointerdown', $('[data-place="current"]'), 600);
       pointer('pointercancel', $('[data-place="current"]'), 500);
@@ -370,12 +372,12 @@ describe('mountApp flow', () => {
 
     it('keeps the card while paused and does not flip it', async () => {
       await startCards();
-      clock += 700;
+      clock += READING_LIMIT_MS;
       key('keydown', 'ArrowRight');
       pointer('pointerdown', $('[data-place="current"]'), 600);
 
       lockEnv.loseFullscreen();
-      clock += 700;
+      clock += READING_LIMIT_MS;
       pointer('pointerup', $('[data-place="current"]'), 400);
       key('keydown', 'ArrowRight');
       $<HTMLButtonElement>('.pause-overlay').click();
@@ -386,7 +388,7 @@ describe('mountApp flow', () => {
 
     it('starts the same category over from the parent menu', async () => {
       await startCards();
-      clock += 700;
+      clock += READING_LIMIT_MS;
       key('keydown', 'ArrowRight');
       leaveToMenu();
 
@@ -412,7 +414,7 @@ describe('mountApp flow', () => {
     describe('other cards button', () => {
       const changeCards = () => {
         const button = $('.cards__change');
-        clock += 700;
+        clock += READING_LIMIT_MS;
         pointer('pointerdown', button, 40);
         pointer('pointerup', button, 40);
       };
@@ -488,6 +490,113 @@ describe('mountApp flow', () => {
       leaveToMenu();
 
       expect($('.game-slot').hasAttribute('inert')).toBe(true);
+    });
+  });
+
+  describe('play time', () => {
+    const MINUTE = 60_000;
+    const pass = async (ms: number) => {
+      clock += ms;
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const play = async () => {
+      $<HTMLButtonElement>('[data-game="cards"]').click();
+      $<HTMLButtonElement>('[data-choice="food"]').click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    const choose = (minutes: number) => {
+      const input = $<HTMLInputElement>(`input[name="playMinutes"][value="${minutes}"]`);
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ends play after 10 minutes and lets the screen go dark', async () => {
+      await play();
+      await pass(10 * MINUTE - 1);
+      expect(visible('.time-up')).toBe(false);
+      await pass(1);
+
+      expect(visible('.time-up')).toBe(true);
+      expect(root.querySelector('.cards')).toBeNull();
+      expect(feedback.silence).toHaveBeenCalled();
+      expect(lockEnv.lock.allowSleep).toHaveBeenCalled();
+      expect(key('keydown', 'F5').defaultPrevented).toBe(true);
+    });
+
+    it('uses the time the parent chose', async () => {
+      choose(5);
+      await play();
+
+      await pass(5 * MINUTE);
+
+      expect(visible('.time-up')).toBe(true);
+    });
+
+    it('keeps counting when the child switches to other cards', async () => {
+      await play();
+      await pass(6 * MINUTE);
+      const change = $('.cards__change');
+      ['pointerdown', 'pointerup'].forEach((type) =>
+        change.dispatchEvent(new MouseEvent(type, { clientX: 40, clientY: 40, bubbles: true })),
+      );
+      await pass(MINUTE);
+      $<HTMLButtonElement>('[data-choice="animal"]').click();
+      expect(visible('.category-screen')).toBe(false);
+      await pass(3 * MINUTE);
+
+      expect(visible('.time-up')).toBe(true);
+    });
+
+    it('does not count the time while paused', async () => {
+      await play();
+      await pass(9 * MINUTE);
+      lockEnv.loseFullscreen();
+      await pass(30 * MINUTE);
+      expect(visible('.time-up')).toBe(false);
+
+      $<HTMLButtonElement>('.pause-overlay').click();
+      await pass(MINUTE);
+
+      expect(visible('.time-up')).toBe(true);
+    });
+
+    it('gives the full time again only after the parent has left the end screen', async () => {
+      await play();
+      await pass(10 * MINUTE);
+      reachConfirm();
+      expect(visible('.time-up')).toBe(true);
+      clock += 600;
+      $<HTMLButtonElement>('.exit-confirm button').click();
+      expect(visible('.time-up')).toBe(false);
+
+      $<HTMLButtonElement>('.parent-menu__play').click();
+      await pass(9 * MINUTE);
+
+      expect(visible('.time-up')).toBe(false);
+      expect(root.querySelector('.cards')).not.toBeNull();
+    });
+
+    it('stops counting on the parent menu and after cleanup', async () => {
+      await play();
+      reachConfirm();
+      clock += 600;
+      $<HTMLButtonElement>('.exit-confirm button').click();
+
+      await pass(20 * MINUTE);
+
+      expect(visible('.parent-menu')).toBe(true);
+      expect(visible('.time-up')).toBe(false);
+      $<HTMLButtonElement>('.parent-menu__play').click();
+      cleanup();
+      cleanup = () => undefined;
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 

@@ -16,13 +16,15 @@
  * home ──OPEN_MENU──► parentMenu ──CHOOSE_GAME──► home
  * home에서 연 부모 메뉴(canReplay: false)에서는 START를 받지 않는다: 놀이를 먼저 골라야 한다.
  *
+ * playing·category(duringPlay) ──TIME_UP──► timeUp: 아이는 못 나가고, EXIT_HOLD_COMPLETED로만 나간다.
+ *
  * playing 중 FULLSCREEN_LOST → paused (나가기 확인 중이면 돌아갈 곳을 paused로 바꿈)
  */
 
 export const CONFIRM_EXIT_MS = 5000;
 
 /** 나가기를 확인하지 않으면 돌아갈 화면 (category는 놀이 중에 연 분야 선택) */
-export type ResumableScreen = 'playing' | 'paused' | 'category';
+export type ResumableScreen = 'playing' | 'paused' | 'category' | 'timeUp';
 
 export type AppState =
   | { readonly screen: 'home' }
@@ -30,6 +32,8 @@ export type AppState =
   | { readonly screen: 'category'; readonly duringPlay: boolean }
   | { readonly screen: 'playing' }
   | { readonly screen: 'paused' }
+  /** 부모가 정한 놀이 시간이 끝났다 (잠금 유지) */
+  | { readonly screen: 'timeUp' }
   | {
       readonly screen: 'confirmExit';
       readonly deadline: number;
@@ -49,6 +53,7 @@ export type AppEvent =
   | { readonly type: 'CHANGE_CARDS' }
   | { readonly type: 'FULLSCREEN_LOST' }
   | { readonly type: 'RESUME' }
+  | { readonly type: 'TIME_UP' }
   | { readonly type: 'EXIT_HOLD_COMPLETED'; readonly now: number }
   | { readonly type: 'EXIT_CONFIRMED'; readonly now: number }
   | { readonly type: 'TICK'; readonly now: number };
@@ -56,6 +61,7 @@ export type AppEvent =
 
 const PLAYING: AppState = Object.freeze({ screen: 'playing' });
 const PAUSED: AppState = Object.freeze({ screen: 'paused' });
+const TIME_UP: AppState = Object.freeze({ screen: 'timeUp' });
 const HOME: AppState = Object.freeze({ screen: 'home' });
 const CATEGORY: AppState = Object.freeze({ screen: 'category', duringPlay: false });
 const CATEGORY_DURING_PLAY: AppState = Object.freeze({ screen: 'category', duringPlay: true });
@@ -80,11 +86,14 @@ export function reduceApp(state: AppState, event: AppEvent): AppState {
       return state.screen === 'playing' ? CATEGORY_DURING_PLAY : state;
     case 'RESUME':
       return state.screen === 'paused' ? PLAYING : state;
+    case 'TIME_UP':
+      return isPlayTime(state) ? TIME_UP : state;
     case 'FULLSCREEN_LOST':
       return onFullscreenLost(state);
     case 'EXIT_HOLD_COMPLETED':
       return state.screen === 'playing' ||
         state.screen === 'paused' ||
+        state.screen === 'timeUp' ||
         (state.screen === 'category' && state.duringPlay)
         ? { screen: 'confirmExit', deadline: event.now + CONFIRM_EXIT_MS, returnTo: state.screen }
         : state;
@@ -126,6 +135,9 @@ function screenFor(screen: ResumableScreen): AppState {
   if (screen === 'category') {
     return CATEGORY_DURING_PLAY;
   }
+  if (screen === 'timeUp') {
+    return TIME_UP;
+  }
   return screen === 'playing' ? PLAYING : PAUSED;
 }
 
@@ -134,9 +146,15 @@ export function isLocked(state: AppState): boolean {
   return (
     state.screen === 'playing' ||
     state.screen === 'paused' ||
+    state.screen === 'timeUp' ||
     state.screen === 'confirmExit' ||
     (state.screen === 'category' && state.duringPlay)
   );
+}
+
+/** 놀이 시간으로 세는 화면인지 (다른 카드를 고르는 동안도 센다) */
+export function isPlayTime(state: AppState): boolean {
+  return state.screen === 'playing' || (state.screen === 'category' && state.duringPlay);
 }
 
 /** 놀이 입력(글자·효과 생성)을 받아도 되는 화면인지 */

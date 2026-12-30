@@ -10,7 +10,12 @@ const R_AND_G: readonly GlyphItem[] = [
 
 function setup(settings: Partial<Settings> = {}) {
   const sfx = { play: vi.fn(), unlock: vi.fn(), dispose: vi.fn() };
-  const speaker = { speak: vi.fn(), stop: vi.fn(), hasVoice: () => true, dispose: vi.fn() };
+  const speaker = {
+    speak: vi.fn((): Promise<void> => Promise.resolve()),
+    stop: vi.fn(),
+    hasVoice: () => true,
+    dispose: vi.fn(),
+  };
   const feedback = createFeedback(sfx, speaker, () => ({ ...DEFAULT_SETTINGS, ...settings }));
   return { sfx, speaker, feedback };
 }
@@ -41,6 +46,24 @@ describe('createFeedback', () => {
 
     expect(sfx.play).not.toHaveBeenCalled();
     expect(speaker.speak).toHaveBeenCalledWith('토끼', 0.4);
+  });
+
+  it('tells when the word has been read to the end', async () => {
+    const { speaker, feedback } = setup();
+    let end: () => void = () => undefined;
+    speaker.speak.mockReturnValueOnce(new Promise<void>((resolve) => (end = resolve)));
+    const ended = vi.fn();
+
+    void feedback.card('토끼').then(ended);
+    await Promise.resolve();
+    expect(ended).not.toHaveBeenCalled();
+    end();
+
+    await vi.waitFor(() => expect(ended).toHaveBeenCalled());
+  });
+
+  it('has nothing to wait for when reading aloud is off', async () => {
+    await expect(setup({ speechOn: false }).feedback.word('토끼')).resolves.toBeUndefined();
   });
 
   it('keeps quiet about words when reading aloud is off', () => {

@@ -44,6 +44,7 @@ function fakeAudio(state: AudioContextState = 'running') {
     start: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
+    onended: (() => void) | null;
   }> = [];
   const gains: Array<{ gain: { value: number }; connect: ReturnType<typeof vi.fn> }> = [];
   const context = {
@@ -54,7 +55,13 @@ function fakeAudio(state: AudioContextState = 'running') {
     close: vi.fn(() => Promise.resolve()),
     decodeAudioData: vi.fn(async (data: ArrayBuffer) => ({ duration: data.byteLength / 10 })),
     createBufferSource: () => {
-      const source = { buffer: null, start: vi.fn(), stop: vi.fn(), connect: vi.fn() };
+      const source = {
+        buffer: null,
+        start: vi.fn(),
+        stop: vi.fn(),
+        connect: vi.fn(),
+        onended: null,
+      };
       sources.push(source);
       return source;
     },
@@ -182,6 +189,30 @@ describe('createClipPlayer', () => {
     expect(sources[0]?.stop).toHaveBeenCalled();
   });
 
+  it('tells when the last word has ended', async () => {
+    const { player, sources } = setup();
+    await player.play(['알', '기역'], 1);
+    const ended = vi.fn();
+    void player.finished().then(ended);
+
+    await Promise.resolve();
+    expect(ended).not.toHaveBeenCalled();
+    sources[1]?.onended?.();
+
+    await vi.waitFor(() => expect(ended).toHaveBeenCalled());
+  });
+
+  it('counts a clip that was cut off as ended, and has nothing to wait for when silent', async () => {
+    const { player } = setup();
+    await expect(player.finished()).resolves.toBeUndefined();
+    await player.play(['기역'], 1);
+    const cutOff = player.finished();
+
+    player.stop();
+
+    await expect(cutOff).resolves.toBeUndefined();
+  });
+
   it('stays silent after dispose', async () => {
     const { player, fetchClip } = setup();
     player.dispose();
@@ -217,7 +248,7 @@ describe('createClipPlayer', () => {
 
 function fakeSpeaker() {
   return {
-    speak: vi.fn<Speaker['speak']>(),
+    speak: vi.fn<Speaker['speak']>(() => Promise.resolve()),
     stop: vi.fn<Speaker['stop']>(),
     dispose: vi.fn<Speaker['dispose']>(),
     hasVoice: () => false,
@@ -227,6 +258,7 @@ function fakeSpeaker() {
 function fakePlayer(results: boolean[]) {
   return {
     play: vi.fn(async () => results.shift() ?? true),
+    finished: vi.fn(() => Promise.resolve()),
     stop: vi.fn(),
     dispose: vi.fn(),
   };
@@ -263,6 +295,20 @@ describe('createClipSpeaker', () => {
     await Promise.resolve();
 
     expect(fallback.speak).not.toHaveBeenCalled();
+  });
+
+  it('waits for the end of whichever voice is reading', async () => {
+    const player = fakePlayer([true, false]);
+    const fallback = fakeSpeaker();
+    const speaker = createClipSpeaker(player, fallback);
+
+    await speaker.speak('기역', 1);
+    expect(player.finished).toHaveBeenCalledTimes(1);
+    expect(fallback.speak).not.toHaveBeenCalled();
+    await speaker.speak('니은', 1);
+
+    expect(player.finished).toHaveBeenCalledTimes(1);
+    expect(fallback.speak).toHaveBeenCalledTimes(1);
   });
 
   it('always has a voice (the clips ship with the app)', () => {

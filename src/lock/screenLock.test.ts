@@ -197,4 +197,21 @@ describe('createScreenLock', () => {
     expect(sentinel.release).toHaveBeenCalled();
     expect(doc.exitFullscreen).toHaveBeenCalled();
   });
+
+  it('lets the screen turn off by itself while staying fullscreen, until play starts again', async () => {
+    const { lock, nav, sentinel, setVisibility } = fakeEnv();
+    await lock.enter();
+
+    lock.allowSleep();
+    await Promise.resolve();
+    setVisibility('hidden');
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(sentinel.release).toHaveBeenCalledTimes(1);
+    expect(nav.wakeLock?.request).toHaveBeenCalledTimes(1);
+    expect(lock.status()).toEqual({ fullscreen: 'on', keyboardLock: 'on', wakeLock: 'off' });
+
+    expect((await lock.enter()).wakeLock).toBe('on');
+  });
 });

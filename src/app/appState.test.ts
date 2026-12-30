@@ -30,6 +30,42 @@ describe('reduceApp', () => {
     expect(reduceApp(choosing, { type: 'CHOOSE_GAME' })).toEqual({ screen: 'home' });
   });
 
+  describe('when the play time is up', () => {
+    const timeUp = run([{ type: 'START' }, { type: 'TIME_UP' }]);
+
+    it('ends play, also while choosing other cards, and stays locked', () => {
+      expect(timeUp).toEqual({ screen: 'timeUp' });
+      expect(run([{ type: 'START' }, { type: 'CHANGE_CARDS' }, { type: 'TIME_UP' }])).toEqual(
+        timeUp,
+      );
+      expect(isLocked(timeUp)).toBe(true);
+      expect(acceptsPlayInput(timeUp)).toBe(false);
+    });
+
+    it.each(['START', 'RESUME', 'CHOOSE_GAME', 'CHANGE_CARDS', 'FULLSCREEN_LOST'] as const)(
+      'does not let a child play on with %s',
+      (type) => {
+        expect(reduceApp(timeUp, { type })).toBe(timeUp);
+      },
+    );
+
+    it('is left only by the parent exit, after which play can start again', () => {
+      const confirming = reduceApp(timeUp, { type: 'EXIT_HOLD_COMPLETED', now: 0 });
+      expect(reduceApp(confirming, { type: 'TICK', now: CONFIRM_EXIT_MS })).toEqual(timeUp);
+
+      const menu = reduceApp(confirming, { type: 'EXIT_CONFIRMED', now: 1 });
+
+      expect(menu.screen).toBe('parentMenu');
+      expect(reduceApp(menu, { type: 'START' }).screen).toBe('playing');
+    });
+
+    it('means nothing when nobody is playing', () => {
+      expect(run([{ type: 'TIME_UP' }])).toEqual({ screen: 'home' });
+      const paused = run([{ type: 'START' }, { type: 'FULLSCREEN_LOST' }]);
+      expect(reduceApp(paused, { type: 'TIME_UP' })).toBe(paused);
+    });
+  });
+
   describe('changing cards during play', () => {
     const choosing = run([{ type: 'CHOOSE_CARDS' }, { type: 'START' }, { type: 'CHANGE_CARDS' }]);
 

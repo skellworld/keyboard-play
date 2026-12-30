@@ -1,6 +1,10 @@
 import type { CardOrder } from '../games/cards/deck';
 import type { DisplayMode, LetterCase } from '../games/keyboard/keymap';
 
+/** 부모가 고를 수 있는 한 번의 놀이 시간(분) */
+export const PLAY_MINUTES = [5, 10, 15] as const;
+export type PlayMinutes = (typeof PLAY_MINUTES)[number];
+
 export interface Settings {
   readonly mode: DisplayMode;
   readonly letterCase: LetterCase;
@@ -11,6 +15,8 @@ export interface Settings {
   /** 키보드 놀이에서 화면 터치에 반응할지 (낱말 카드는 터치로 넘기므로 해당 없음) */
   readonly touchOn: boolean;
   readonly cardOrder: CardOrder;
+  /** 이 시간이 지나면 놀이가 끝난다. */
+  readonly playMinutes: PlayMinutes;
 }
 
 export const SETTINGS_STORAGE_KEY = 'kids-keyboard.settings.v1';
@@ -23,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   speechOn: true,
   touchOn: true,
   cardOrder: 'shuffled',
+  playMinutes: 10,
 });
 
 const DISPLAY_MODES: readonly DisplayMode[] = ['number-hangul', 'number-latin', 'latin-hangul'];
@@ -33,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+function oneOf<T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.find((option) => option === value) ?? fallback;
 }
 
@@ -61,6 +68,7 @@ export function parseSettings(raw: unknown): Settings {
     speechOn: booleanOr(raw.speechOn, DEFAULT_SETTINGS.speechOn),
     touchOn: booleanOr(raw.touchOn, DEFAULT_SETTINGS.touchOn),
     cardOrder: oneOf(raw.cardOrder, CARD_ORDERS, DEFAULT_SETTINGS.cardOrder),
+    playMinutes: oneOf(raw.playMinutes, PLAY_MINUTES, DEFAULT_SETTINGS.playMinutes),
   };
 }
 

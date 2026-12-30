@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DRAG_START_PX,
   FLIP_INTERVAL_MS,
+  PAUSE_AFTER_WORD_MS,
+  READING_LIMIT_MS,
   canFlip,
+  canMoveOn,
   cardActionForKey,
   dragAxis,
   gestureBetween,
@@ -87,6 +90,22 @@ describe('dragAxis', () => {
 
   it('waits while the direction is exactly diagonal', () => {
     expect(dragAxis(from, { x: 420, y: 320 })).toBeNull();
+  });
+});
+
+describe('canMoveOn', () => {
+  it('waits one second after the word has ended', () => {
+    const reading = { startedAt: 1000, endedAt: 1800 };
+
+    expect(canMoveOn(reading, 1800 + PAUSE_AFTER_WORD_MS - 1)).toBe(false);
+    expect(canMoveOn(reading, 1800 + PAUSE_AFTER_WORD_MS)).toBe(true);
+  });
+
+  it('gives up waiting when the end of the word is never reported', () => {
+    const reading = { startedAt: 1000, endedAt: null };
+
+    expect(canMoveOn(reading, 1000 + READING_LIMIT_MS - 1)).toBe(false);
+    expect(canMoveOn(reading, 1000 + READING_LIMIT_MS)).toBe(true);
   });
 });
 

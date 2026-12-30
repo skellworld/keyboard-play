@@ -1,9 +1,9 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { cardsIn, WORD_CARDS } from '../../src/games/cards/cardData';
+import { WORD_CARDS } from '../../src/games/cards/cardData';
+import { SET_SIZE } from '../../src/games/cards/deck';
 
-/** 카드가 나온 뒤 0.7초는 넘기지 않으므로 그보다 조금 더 기다린다 */
-const FLIP_WAIT_MS = 750;
-const FOOD_COUNT = cardsIn('food').length;
+/** 읽어주기를 끄면 카드가 나온 뒤 1초 동안 넘기지 않으므로 그보다 조금 더 기다린다 */
+const FLIP_WAIT_MS = 1050;
 
 /** 맨 위에 놓인 지금 카드 (밑에 깔린 카드와 바닥에 놓인 카드는 빼고) */
 const CARD = '[data-place="current"]';
@@ -11,9 +11,11 @@ const onCard = (page: Page, selector: string) =>
   page.locator(`${CARD} .word-card__face--front ${selector}`);
 const word = (page: Page) => onCard(page, '.word-card__word');
 
-async function chooseFixedOrder(page: Page): Promise<void> {
+/** 순서를 고정하고, 기다리는 시간이 일정하도록 읽어주기를 끈다 (읽기를 기다리는 것은 audio.spec.ts). */
+async function chooseSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: '설정' }).click();
   await page.getByLabel('정해진 순서').check();
+  await page.getByLabel('소리 내어 읽어주기').uncheck();
   await page.getByRole('button', { name: '놀이 고르기' }).click();
 }
 
@@ -42,7 +44,7 @@ async function touch(
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await chooseFixedOrder(page);
+  await chooseSettings(page);
 });
 
 test('분야를 고르면 카드가 나오고 버튼과 키로 넘긴다', async ({ page }) => {
@@ -97,7 +99,7 @@ test('사진을 못 불러와도 낱말이 크게 나오고 놀이는 이어진�
 test('키를 마구 눌러도 카드가 휙휙 지나가지 않는다', async ({ page }) => {
   await openCards(page, '동물');
 
-  // 한 번에 보내서 테스트 컴퓨터가 느려도 0.7초 안에 모두 도착하게 한다.
+  // 한 번에 보내서 테스트 컴퓨터가 느려도 1초 안에 모두 도착하게 한다.
   await page.evaluate(() => {
     ['KeyA', 'KeyS', 'KeyD', 'Space', 'Enter'].forEach((code) =>
       window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })),
@@ -107,17 +109,22 @@ test('키를 마구 눌러도 카드가 휙휙 지나가지 않는다', async ({
   await expect(word(page)).toHaveText('고양이');
 });
 
-test('마지막 카드 다음에는 "다 봤어요!"가 나오고 다시 시작할 수 있다', async ({ page }) => {
+test('열 장을 보면 "다 봤어요!"에서 멈추고, 버튼을 눌러야 새 카드가 나온다', async ({ page }) => {
   test.slow();
   await openCards(page, '과일·채소');
-  for (let count = 0; count < FOOD_COUNT; count += 1) {
+  for (let count = 0; count < SET_SIZE; count += 1) {
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(FLIP_WAIT_MS);
   }
 
   await expect(page.locator(`${CARD}.cards__finish`)).toContainText('다 봤어요!');
-  await page.locator(`${CARD}.cards__finish`).click();
-  await expect(word(page)).toHaveText('사과');
+  await page.keyboard.press('Space');
+  await page.locator(`${CARD}.cards__finish`).click({ position: { x: 20, y: 20 } });
+  await expect(page.locator(`${CARD}.cards__finish`)).toBeVisible();
+  await expect(page.getByRole('button', { name: '다음 카드' })).toBeDisabled();
+
+  await page.getByRole('button', { name: '한 번 더' }).click();
+  await expect(word(page)).toHaveText('오이');
 });
 
 test('큰 낱말 화면에서 모든 낱말과 영어가 카드 안에 들어간다', async ({ page }) => {

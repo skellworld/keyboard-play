@@ -32,8 +32,9 @@ input:focus-visible {
   outline-offset: 3px;
 }
 
-/* 크고 통통한 주 버튼 (다시 놀기, 다른 놀이 고르기, 모두 보기) */
+/* 크고 통통한 주 버튼 (다시 놀기, 다른 놀이 고르기, 모두 보기, 한 번 더) */
 .category-screen__all,
+.cards__again,
 .parent-menu__play,
 .parent-menu__choose {
   padding: 0.7em 1.6em;
@@ -53,6 +54,7 @@ input:focus-visible {
 }
 
 .category-screen__all:active,
+.cards__again:active,
 .parent-menu__play:active,
 .parent-menu__choose:active {
   transform: translateY(4px);
@@ -320,6 +322,50 @@ input:focus-visible {
 .pause-overlay__hint {
   color: var(--color-ink-soft);
   font-size: clamp(16px, 2.6vmin, 22px);
+}
+
+/* ---------- 놀이 시간 끝 ---------- */
+
+/* 나가기 모서리 표시가 위에 보이도록 다른 화면보다 아래에 둔다 */
+.time-up {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(16px, 4vmin, 36px);
+  padding: 80px 24px 24px;
+  background: var(--color-bg);
+  font-family: var(--font-ui);
+  text-align: center;
+}
+
+.time-up__toys {
+  display: flex;
+  gap: 0.35em;
+  font-size: clamp(52px, 15vmin, 128px);
+  line-height: 1.1;
+}
+
+.time-up__title {
+  margin: 0;
+  font-size: clamp(30px, 7.5vmin, 68px);
+  font-weight: 900;
+  word-break: keep-all;
+}
+
+.time-up__title:focus {
+  outline: none;
+}
+
+.time-up__hint {
+  max-width: 34em;
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: clamp(14px, 2.2vmin, 18px);
+  line-height: 1.6;
+  word-break: keep-all;
 }
 
 /* ---------- 나가기 확인 ---------- */

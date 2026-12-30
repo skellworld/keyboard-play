@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { cardsIn } from './cardData';
-import { createDeck, currentCard, goNext, goPrevious, type Deck } from './deck';
+import {
+  createDeck,
+  createSets,
+  SET_SIZE,
+  currentCard,
+  goNext,
+  goPrevious,
+  type Deck,
+} from './deck';
 
 const FRUITS = cardsIn('food');
 const words = (deck: Deck) => deck.cards.map((card) => card.word);
@@ -37,6 +45,22 @@ describe('createDeck', () => {
     const deck = createDeck(FRUITS, 'shuffled', () => 1);
 
     expect(deck.cards.every((card) => card !== undefined)).toBe(true);
+  });
+});
+
+describe('createSets', () => {
+  it('deals the whole category in sets of ten', () => {
+    const sets = createSets(FRUITS, 'fixed', () => 0);
+
+    expect(sets.map((set) => set.cards.length)).toEqual([10, 10, 10, 10, 10]);
+    expect(sets.flatMap(words)).toEqual(FRUITS.map((card) => card.word));
+    expect(sets.every((set) => set.index === 0)).toBe(true);
+  });
+
+  it('puts the cards that are left over in a shorter last set', () => {
+    const sets = createSets(FRUITS.slice(0, SET_SIZE + 3), 'shuffled', () => 0.5);
+
+    expect(sets.map((set) => set.cards.length)).toEqual([SET_SIZE, 3]);
   });
 });
 

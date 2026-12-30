@@ -80,6 +80,44 @@ test('낱말 카드는 기기 음성이 아니라 음성 파일로 낱말을 읽
   expect(await page.evaluate(() => window.__audio.spoken)).toEqual([]);
 });
 
+test('낱말을 다 읽고 1초가 지나야 다음 카드로 넘어간다', async ({ page }) => {
+  await startWithAudioSpies(page, '낱말 카드');
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function patched(
+      this: AudioBufferSourceNode,
+      ...args: Parameters<AudioBufferSourceNode['start']>
+    ) {
+      this.addEventListener('ended', () => {
+        document.documentElement.dataset.wordEndedAt ??= String(performance.now());
+      });
+      return start.apply(this, args);
+    };
+  });
+  await page.getByRole('button', { name: '동물' }).click();
+  const word = page.locator('[data-place="current"] .word-card__word');
+  const first = (await word.textContent()) ?? '';
+
+  // 아이가 계속 누르는 것처럼 0.05초마다 눌러 보고, 처음 넘어간 때를 잰다.
+  const waited = await page.evaluate(
+    (before) =>
+      new Promise<number>((resolve) => {
+        const timer = setInterval(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+          const now = document.querySelector('[data-place="current"] .word-card__word');
+          if (now?.textContent !== before) {
+            clearInterval(timer);
+            resolve(performance.now() - Number(document.documentElement.dataset.wordEndedAt));
+          }
+        }, 50);
+      }),
+    first,
+  );
+
+  expect(waited).toBeGreaterThanOrEqual(990);
+  expect(waited).toBeLessThan(1500);
+});
+
 test('음성 파일을 못 받으면 기기 음성으로 대신 읽는다', async ({ page }) => {
   await page.route('**/voice/*.ogg', (route) => route.fulfill({ status: 404, body: '' }));
   await startWithAudioSpies(page);

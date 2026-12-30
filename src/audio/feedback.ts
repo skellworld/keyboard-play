@@ -7,10 +7,10 @@ import type { Speaker } from './speech';
 export interface Feedback {
   glyph(items: readonly GlyphItem[]): void;
   burst(): void;
-  /** 새 낱말 카드가 나왔다: 효과음과 함께 읽는다. */
-  card(word: string): void;
-  /** 낱말 다시 듣기: 읽기만 한다. */
-  word(word: string): void;
+  /** 새 낱말 카드가 나왔다: 효과음과 함께 읽는다. 다 읽으면(읽지 않으면 바로) 끝난다. */
+  card(word: string): Promise<void>;
+  /** 낱말 다시 듣기: 읽기만 한다. 다 읽으면(읽지 않으면 바로) 끝난다. */
+  word(word: string): Promise<void>;
   unlock(): void;
   /** 읽어주기를 바로 멈춘다 (읽어주기 끔, 화면 숨김). */
   silence(): void;
@@ -32,17 +32,17 @@ export function createFeedback(
   }
 
   /** 소리는 하나만: 새로 읽으면 speaker가 앞의 소리를 끊는다. */
-  function read(text: string): void {
+  function read(text: string): Promise<void> {
     const settings = getSettings();
-    if (settings.speechOn && text !== '') {
-      speaker.speak(text, settings.volume);
-    }
+    return settings.speechOn && text !== ''
+      ? speaker.speak(text, settings.volume)
+      : Promise.resolve();
   }
 
   return {
     glyph(items) {
       pop();
-      read(
+      void read(
         items
           .map(({ info }) => info.speech)
           .filter((speech) => speech !== '')
@@ -51,10 +51,10 @@ export function createFeedback(
     },
     card(word) {
       pop();
-      read(word);
+      return read(word);
     },
     word(word) {
-      read(word);
+      return read(word);
     },
     burst() {
       const settings = getSettings();

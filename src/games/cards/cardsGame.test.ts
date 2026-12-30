@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../settings/settingsStore';
 import type { Game } from '../game';
 import { cardPhotoUrl, cardsIn, type CardChoice } from './cardData';
-import { FLIP_INTERVAL_MS } from './cardInput';
+import { FLIP_INTERVAL_MS, PAUSE_AFTER_WORD_MS, READING_LIMIT_MS } from './cardInput';
 import { createCardsGame } from './cardsGame';
+import { SET_SIZE } from './deck';
 
 const FOODS = cardsIn('food');
 
@@ -13,8 +14,8 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
   const feedback = {
     glyph: vi.fn(),
     burst: vi.fn(),
-    card: vi.fn(),
-    word: vi.fn(),
+    card: vi.fn((): Promise<void> => Promise.resolve()),
+    word: vi.fn((): Promise<void> => Promise.resolve()),
     unlock: vi.fn(),
     silence: vi.fn(),
     hasVoice: () => true,
@@ -56,14 +57,19 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
 
 /** 앞 카드를 충분히 본 뒤에 키를 누른다. */
 function press(game: Game, code: string, init: KeyboardEventInit = {}): void {
-  clock += FLIP_INTERVAL_MS;
+  clock += READING_LIMIT_MS;
   game.handleKeyDown(new KeyboardEvent('keydown', { code, ...init }));
 }
 
 function drag(game: Game, target: Element, fromX: number, toX: number): void {
-  clock += FLIP_INTERVAL_MS;
+  clock += READING_LIMIT_MS;
   game.handlePointerDown({ id: 1, x: fromX, y: 300, target });
   game.handlePointerUp({ id: 1, x: toX, y: 300, target });
+}
+
+/** "다 봤어요!"의 "한 번 더" 버튼을 누른다. */
+function tapAgain(game: Game): void {
+  drag(game, game.element.querySelector('.cards__again') as HTMLElement, 500, 502);
 }
 
 function goToFinish(game: Game, count: number): void {
@@ -105,7 +111,7 @@ describe('createCardsGame', () => {
     });
 
     expect(seen).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
-    press(game, 'ArrowRight');
+    tapAgain(game);
     expect($('.word-card__numeral').textContent).toBe('1');
   });
 
@@ -174,7 +180,7 @@ describe('createCardsGame', () => {
     const next = arrow('next');
 
     game.handlePointerDown({ id: 1, x: 900, y: 400, target: next });
-    clock += 2000;
+    clock += READING_LIMIT_MS;
     game.handlePointerUp({ id: 1, x: 905, y: 402, target: next });
 
     expect(word()).toBe('바나나');
@@ -192,7 +198,7 @@ describe('createCardsGame', () => {
 
   describe('turning the card over', () => {
     const swipeVertically = (game: Game, target: Element, toY: number) => {
-      clock += FLIP_INTERVAL_MS;
+      clock += READING_LIMIT_MS;
       game.handlePointerDown({ id: 1, x: 500, y: 400, target });
       game.handlePointerUp({ id: 1, x: 510, y: toY, target });
     };
@@ -277,7 +283,7 @@ describe('createCardsGame', () => {
 
   it('works for assistive technology that clicks without a pointer', () => {
     const { arrow, word } = setup();
-    clock += FLIP_INTERVAL_MS;
+    clock += READING_LIMIT_MS;
 
     arrow('next').click();
 
@@ -287,7 +293,7 @@ describe('createCardsGame', () => {
   it('does not act twice on the click that follows a real press', () => {
     const { game, arrow, word } = setup();
     drag(game, arrow('next'), 900, 900);
-    clock += FLIP_INTERVAL_MS;
+    clock += READING_LIMIT_MS;
 
     arrow('next').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 
@@ -296,7 +302,7 @@ describe('createCardsGame', () => {
 
   it('still flips when a palm touches, lifts or is cancelled during the swipe', () => {
     const { game, $, word } = setup();
-    clock += FLIP_INTERVAL_MS;
+    clock += READING_LIMIT_MS;
     const card = $('.word-card');
 
     game.handlePointerDown({ id: 1, x: 600, y: 300, target: card });
@@ -312,7 +318,7 @@ describe('createCardsGame', () => {
 
   it('forgets only the cancelled finger', () => {
     const { game, $, word } = setup();
-    clock += FLIP_INTERVAL_MS;
+    clock += READING_LIMIT_MS;
     game.handlePointerDown({ id: 1, x: 600, y: 300, target: $('.word-card') });
 
     game.suspend(1);
@@ -323,7 +329,7 @@ describe('createCardsGame', () => {
 
   it('forgets a half-made swipe when play is suspended', () => {
     const { game, $, word } = setup();
-    clock += FLIP_INTERVAL_MS;
+    clock += READING_LIMIT_MS;
     game.handlePointerDown({ id: 1, x: 600, y: 300, target: $('.word-card') });
 
     game.suspend();
@@ -350,9 +356,9 @@ describe('createCardsGame', () => {
     expect($('.word-card__english').style.getPropertyValue('--letters')).toBe('5');
   });
 
-  it('celebrates after the last card, can go back, and starts over', () => {
+  it('celebrates after ten cards, can go back, and goes on with ten new ones', () => {
     const { game, feedback, $, word } = setup();
-    goToFinish(game, FOODS.length);
+    goToFinish(game, SET_SIZE);
 
     expect($('.cards__finish').textContent).toContain('다 봤어요!');
     expect(feedback.silence).toHaveBeenCalled();
@@ -361,11 +367,135 @@ describe('createCardsGame', () => {
     expect(feedback.word).not.toHaveBeenCalled();
 
     press(game, 'ArrowLeft');
-    expect(word()).toBe(FOODS.at(-1)?.word);
+    expect(word()).toBe(FOODS[SET_SIZE - 1]?.word);
     press(game, 'ArrowRight');
-    press(game, 'ArrowRight');
-    expect(word()).toBe('사과');
+    tapAgain(game);
+    expect(word()).toBe(FOODS[SET_SIZE]?.word);
     expect($('.cards__finish')).toBeNull();
+  });
+
+  it('stays finished however long the keys are hit or the card is swiped', () => {
+    const { game, $, arrow } = setup();
+    goToFinish(game, SET_SIZE);
+
+    ['Space', 'KeyA', 'Enter', 'ArrowRight'].forEach((code) => press(game, code));
+    drag(game, $('.cards__finish'), 600, 300);
+    drag(game, $('.cards__finish'), 500, 502);
+
+    expect($('.cards__finish')).not.toBeNull();
+    expect(arrow('next').disabled).toBe(true);
+  });
+
+  it('forgets a finger left on the "again" button after going back to a card', () => {
+    const { game, word } = setup();
+    goToFinish(game, SET_SIZE);
+    const again = game.element.querySelector('.cards__again') as HTMLElement;
+    clock += READING_LIMIT_MS;
+    game.handlePointerDown({ id: 1, x: 500, y: 400, target: again });
+    press(game, 'ArrowLeft');
+    clock += READING_LIMIT_MS;
+
+    game.handlePointerUp({ id: 1, x: 500, y: 400, target: again });
+
+    expect(word()).toBe(FOODS[SET_SIZE - 1]?.word);
+  });
+
+  it('shows every card of the category before starting over', () => {
+    const { game, word } = setup('food', { cardOrder: 'shuffled' });
+    const seen = Array.from({ length: FOODS.length / SET_SIZE }).flatMap(() => {
+      const words = Array.from({ length: SET_SIZE }, () => {
+        const shown = word();
+        press(game, 'ArrowRight');
+        return shown;
+      });
+      tapAgain(game);
+      return words;
+    });
+
+    expect([...seen].sort()).toEqual(FOODS.map((card) => card.word).sort());
+    expect(word()).toBeTruthy();
+  });
+
+  describe('listening to the word first', () => {
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    const pressNow = (game: Game, code: string) =>
+      game.handleKeyDown(new KeyboardEvent('keydown', { code }));
+
+    it('flips only one second after the word has been read', async () => {
+      const { game, word } = setup();
+      clock += 600; // 낱말을 다 읽는 데 걸린 시간
+      await flush();
+
+      clock += PAUSE_AFTER_WORD_MS - 1;
+      pressNow(game, 'ArrowRight');
+      expect(word()).toBe('사과');
+      clock += 1;
+      pressNow(game, 'ArrowRight');
+
+      expect(word()).toBe('바나나');
+    });
+
+    it('waits while the word is still being read, but not forever', () => {
+      const { game, word } = setup();
+
+      clock += READING_LIMIT_MS - 1;
+      pressNow(game, 'ArrowRight');
+      expect(word()).toBe('사과');
+      clock += 1;
+      pressNow(game, 'ArrowRight');
+
+      expect(word()).toBe('바나나');
+    });
+
+    it('does not drag the card sideways yet, but lets it be turned over', () => {
+      const { game, $, at } = setup();
+      clock += FLIP_INTERVAL_MS;
+
+      game.handlePointerDown({ id: 1, x: 500, y: 400, target: game.element });
+      game.handlePointerMove({ id: 1, x: 400, y: 400, target: game.element });
+      expect(at('current').classList).not.toContain('is-held');
+      game.handlePointerUp({ id: 1, x: 500, y: 400, target: game.element });
+      pressNow(game, 'ArrowUp');
+
+      expect($('.word-card__english')).not.toBeNull();
+    });
+
+    it('listens again after the word is repeated', async () => {
+      const { game, $, word } = setup();
+      await flush();
+      clock += PAUSE_AFTER_WORD_MS;
+      const picture = $('.word-card__picture');
+      game.handlePointerDown({ id: 1, x: 500, y: 300, target: picture });
+      game.handlePointerUp({ id: 1, x: 500, y: 300, target: picture });
+      await flush();
+
+      pressNow(game, 'ArrowRight');
+      expect(word()).toBe('사과');
+      clock += PAUSE_AFTER_WORD_MS;
+      pressNow(game, 'ArrowRight');
+
+      expect(word()).toBe('바나나');
+    });
+
+    it('does not take the end of an older word for the end of the new one', async () => {
+      const { game, feedback, word } = setup();
+      let endFirst: () => void = () => undefined;
+      feedback.word.mockReturnValueOnce(new Promise<void>((resolve) => (endFirst = resolve)));
+      feedback.card.mockReturnValueOnce(new Promise<void>(() => undefined));
+      press(game, 'ArrowUp');
+      press(game, 'ArrowRight');
+      expect(word()).toBe('바나나');
+
+      endFirst();
+      await flush();
+      clock += PAUSE_AFTER_WORD_MS;
+      pressNow(game, 'ArrowRight');
+
+      expect(word()).toBe('바나나');
+    });
   });
 
   it('shows number cards as a large digit, with the Korean name on the back', () => {
@@ -410,7 +540,7 @@ describe('createCardsGame', () => {
       element?.querySelector('.word-card__word')?.textContent;
     /** 아직 손을 떼지 않고 끄는 중 */
     const hold = (game: Game, to: { x: number; y: number }) => {
-      clock += FLIP_INTERVAL_MS;
+      clock += READING_LIMIT_MS;
       game.handlePointerDown({ id: 1, x: 500, y: 400, target: game.element });
       game.handlePointerMove({ id: 1, ...to, target: game.element });
     };
@@ -558,7 +688,7 @@ describe('createCardsGame', () => {
 
     it('does not turn the finish screen, and has nothing waiting under it', () => {
       const { game, $, at } = setup();
-      goToFinish(game, FOODS.length);
+      goToFinish(game, SET_SIZE);
       expect(at('next')).toBeNull();
 
       hold(game, { x: 500, y: 300 });
@@ -586,7 +716,7 @@ describe('createCardsGame', () => {
       press(game, 'ArrowRight');
       expect(word()).toBe('바나나');
 
-      clock += FLIP_INTERVAL_MS;
+      clock += READING_LIMIT_MS;
       game.handlePointerMove({ id: 1, x: 300, y: 400, target: game.element });
       expect(at('current').classList).not.toContain('is-held');
       letGo(game, { x: 300, y: 400 });
@@ -631,8 +761,8 @@ describe('createCardsGame', () => {
 
     it('clears the old cards off the table after shuffling again', () => {
       const { game } = setup();
-      goToFinish(game, FOODS.length);
-      press(game, 'ArrowRight');
+      goToFinish(game, SET_SIZE);
+      tapAgain(game);
 
       expect(game.element.querySelectorAll('.stage-card:not(.is-retired)')).toHaveLength(2);
     });

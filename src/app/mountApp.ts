@@ -19,14 +19,24 @@ import { createHomeScreen, detectPlatform, type Platform } from '../ui/homeScree
 import { createHoldRing } from '../ui/holdRing';
 import { createParentMenu } from '../ui/parentMenu';
 import { createPauseOverlay } from '../ui/pauseOverlay';
-import { INITIAL_APP_STATE, isLocked, reduceApp, type AppEvent, type AppState } from './appState';
+import { createTimeUpScreen } from '../ui/timeUpScreen';
+import {
+  INITIAL_APP_STATE,
+  isLocked,
+  isPlayTime,
+  reduceApp,
+  type AppEvent,
+  type AppState,
+} from './appState';
 import { createExitWatcher } from './exitWatcher';
+import { createPlayTimer } from './playTimer';
 
 const APP_TITLE = '아이 놀이방';
 /** 하던 놀이로 돌아올 수 있는 화면. 다른 화면에서 시작하면 놀이를 새로 만든다. */
 const RESUMABLE_FROM: ReadonlySet<AppState['screen']> = new Set(['paused', 'confirmExit']);
 const CONFIRM_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter']);
 const MS_PER_SECOND = 1000;
+const MS_PER_MINUTE = 60 * MS_PER_SECOND;
 /** 확인·일시정지 화면과 놀이 중의 분야 선택이 뜬 직후의 입력은 받지 않는다 (아이가 마구 누르던 손이 그대로 닿는 것 방지) */
 const ARRIVAL_GRACE_MS = 500;
 
@@ -105,6 +115,8 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   const gameSlot = el('div', 'game-slot');
   const watcher = createExitWatcher(windowViewport);
   const ring = createHoldRing();
+  const timeUp = createTimeUpScreen();
+  const playTimer = createPlayTimer(now, () => dispatch({ type: 'TIME_UP' }));
 
   let state: AppState = INITIAL_APP_STATE;
   /** 지금 놀이. 놀이를 고르기 전에는 없다. */
@@ -160,6 +172,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     createTitle(),
     createParentHint(),
     gameSlot,
+    timeUp.element,
     createExitCornerMarker(),
     ring.element,
     home.element,
@@ -207,7 +220,28 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     gameSlot.replaceChildren(...(next ? [next.element] : []));
   }
 
+  /** 다른 카드로 바꿔도 이어서 세고, 부모를 거쳐 다시 시작하면 처음부터 센다. */
+  function updatePlayTimer(previous: AppState, next: AppState): void {
+    if (next.screen === 'playing' && !isLocked(previous)) {
+      playTimer.start(settings.get().playMinutes * MS_PER_MINUTE);
+    } else if (isPlayTime(next)) {
+      playTimer.resume();
+    } else if (isLocked(next)) {
+      playTimer.pause();
+    } else {
+      playTimer.stop();
+    }
+  }
+
+  function endPlay(): void {
+    replaceGame(null);
+    feedback.silence();
+    screenLock.allowSleep();
+    timeUp.focus();
+  }
+
   function onTransition(previous: AppState, next: AppState): void {
+    updatePlayTimer(previous, next);
     if (previous.screen === 'playing') {
       game?.suspend();
     }
@@ -227,6 +261,9 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
       }
       menu.refresh(next.canReplay);
     }
+    if (next.screen === 'timeUp') {
+      endPlay();
+    }
     if (next.screen === 'home') {
       replaceGame(null);
       home.focus();
@@ -243,6 +280,10 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
       state.screen === 'category' ||
       (state.screen === 'confirmExit' && state.returnTo === 'category');
     category.element.hidden = !choosing;
+    timeUp.element.hidden = !(
+      state.screen === 'timeUp' ||
+      (state.screen === 'confirmExit' && state.returnTo === 'timeUp')
+    );
     category.setLocked(isLocked(state));
     // 다른 화면에 가려진 놀이의 버튼으로 Tab 초점이 가지 않게 한다.
     gameSlot.toggleAttribute('inert', state.screen !== 'playing');
@@ -386,6 +427,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     removeGuards();
     stopLostListener();
     stopSettingsListener();
+    playTimer.stop();
     replaceGame(null);
     feedback.dispose();
     screenLock.dispose();

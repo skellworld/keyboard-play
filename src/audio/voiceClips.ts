@@ -24,6 +24,8 @@ export function voiceClipFile(text: string): string {
 export interface ClipPlayer {
   /** 재생했거나(소리 꺼짐 포함) 할 일이 없으면 true, 파일·오디오 문제로 못 하면 false */
   play(texts: readonly string[], volume: number): Promise<boolean>;
+  /** 지금 나는 소리가 끝나면(끊겨도) 끝난다. 나는 소리가 없으면 바로 끝난다. */
+  finished(): Promise<void>;
   stop(): void;
   dispose(): void;
 }
@@ -71,6 +73,9 @@ export function createClipPlayer(options: ClipPlayerOptions): ClipPlayer {
   /** 파일별로 한 번만 내려받고 해독한다 (실패하면 지워서 다음에 다시 시도) */
   const buffers = new Map<string, Promise<AudioBuffer>>();
   let playing: readonly AudioBufferSourceNode[] = [];
+  /** 지금 소리의 끝과, 그것을 알리는 함수 */
+  let ending: Promise<void> = Promise.resolve();
+  let settle: () => void = () => undefined;
   /** play/stop마다 올라가는 번호. 늦게 끝난 옛 요청은 버린다. */
   let generation = 0;
   let disposed = false;
@@ -116,6 +121,7 @@ export function createClipPlayer(options: ClipPlayerOptions): ClipPlayer {
       }
     });
     playing = [];
+    settle();
   }
 
   /** 만들 때마다 바로 playing에 넣어, 중간에 실패해도 이미 시작한 소리를 멈출 수 있게 한다. */
@@ -132,6 +138,13 @@ export function createClipPlayer(options: ClipPlayerOptions): ClipPlayer {
       source.start(startAt);
       startAt += buffer.duration + GAP_BETWEEN_CLIPS_S;
     });
+    ending = new Promise((resolve) => {
+      settle = resolve;
+    });
+    const last = playing.at(-1);
+    if (last) {
+      last.onended = settle;
+    }
   }
 
   function stop(): void {
@@ -175,6 +188,7 @@ export function createClipPlayer(options: ClipPlayerOptions): ClipPlayer {
 
   return {
     play,
+    finished: () => ending,
     stop,
     dispose() {
       stop();
@@ -196,16 +210,16 @@ export function createClipSpeaker(player: ClipPlayer, fallback: Speaker): Speake
   let request = 0;
 
   return {
-    speak(text, volume) {
+    async speak(text, volume) {
       request += 1;
       const mine = request;
       fallback.stop();
       const words = text.split(/\s+/).filter((word) => word !== '');
-      void player.play(words, volume).then((played) => {
-        if (!played && mine === request) {
-          fallback.speak(text, volume);
-        }
-      });
+      const played = await player.play(words, volume);
+      if (mine !== request) {
+        return; // 더 새로운 낱말이 끊었다
+      }
+      await (played ? player.finished() : fallback.speak(text, volume));
     },
     hasVoice: () => true,
     stop() {

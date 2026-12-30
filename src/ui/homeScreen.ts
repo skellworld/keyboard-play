@@ -22,6 +22,10 @@ export function detectPlatform(userAgent: string): Platform {
   return /Android/i.test(userAgent) ? 'android' : 'desktop';
 }
 
+const TOGETHER_GUIDE =
+  '아이와 함께 보며 이야기해 주세요. "사과네! 우리 집 사과는 어디 있지?"처럼 진짜 물건과 이어 주면 좋아요.';
+const AVOID_GUIDE = '우는 아이를 달랠 때, 잠들기 전, 밥 먹을 때는 쓰지 않는 것이 좋아요.';
+const TIME_GUIDE = '정한 시간이 지나면 놀이가 끝나요. 설정에서 5·10·15분 중에 고를 수 있어요.';
 const EXIT_GUIDE =
   '나가기: 오른쪽 위 모서리를 3초 누르거나 Ctrl + Alt + P를 3초 누른 뒤, 나타나는 "나가기" 버튼을 누르세요.';
 const ANDROID_GUIDE =
@@ -49,7 +53,11 @@ function createParentGuide(platform: Platform): HTMLElement {
   const guide = el('div', 'home-screen__guide');
   const list = el('ul', 'home-screen__guide-list');
   const platformGuide = platform === 'android' ? ANDROID_GUIDE : DESKTOP_GUIDE;
-  list.append(el('li', '', EXIT_GUIDE), el('li', '', platformGuide));
+  list.append(
+    ...[TOGETHER_GUIDE, AVOID_GUIDE, TIME_GUIDE, EXIT_GUIDE, platformGuide].map((text) =>
+      el('li', '', text),
+    ),
+  );
   guide.append(el('p', 'home-screen__guide-title', '부모님께'), list);
   return guide;
 }
