@@ -409,6 +409,69 @@ describe('mountApp flow', () => {
       expect($('.sprite__char').textContent).toBe('ㄱ');
     });
 
+    describe('other cards button', () => {
+      const changeCards = () => {
+        const button = $('.cards__change');
+        clock += 700;
+        pointer('pointerdown', button, 40);
+        pointer('pointerup', button, 40);
+      };
+      const choose = (choice: string) => $<HTMLButtonElement>(`[data-choice="${choice}"]`).click();
+
+      it('switches to another category without leaving fullscreen', async () => {
+        await startCards();
+        changeCards();
+        expect(visible('.category-screen')).toBe(true);
+        expect(visible('.category-screen__back')).toBe(false);
+        expect(lockEnv.lock.exit).not.toHaveBeenCalled();
+        expect(key('keydown', 'F5').defaultPrevented).toBe(true);
+
+        clock += 600;
+        choose('food');
+        await flush();
+
+        expect(visible('.category-screen')).toBe(false);
+        expect(word()).toBe('사과');
+      });
+
+      it('ignores the same tap landing on a category', async () => {
+        await startCards();
+        changeCards();
+
+        choose('food');
+
+        expect(visible('.category-screen')).toBe(true);
+      });
+
+      it('can still be left with the exit hold', async () => {
+        await startCards();
+        changeCards();
+
+        reachConfirm();
+
+        expect(visible('.exit-confirm')).toBe(true);
+        expect(visible('.category-screen')).toBe(true);
+        clock += 5000;
+        runFrames(clock);
+        expect(visible('.exit-confirm')).toBe(false);
+        expect(visible('.category-screen')).toBe(true);
+      });
+
+      it('asks for fullscreen again when it was lost while choosing', async () => {
+        await startCards();
+        changeCards();
+        lockEnv.loseFullscreen();
+        expect(visible('.category-screen')).toBe(true);
+        expect(visible('.category-screen__back')).toBe(false);
+
+        clock += 600;
+        choose('food');
+
+        expect(lockEnv.lock.enter).toHaveBeenCalledTimes(2);
+        expect(word()).toBe('사과');
+      });
+    });
+
     it('goes back from the categories to the games', () => {
       $<HTMLButtonElement>('[data-game="cards"]').click();
 

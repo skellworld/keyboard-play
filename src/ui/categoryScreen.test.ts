@@ -60,6 +60,16 @@ describe('createCategoryScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the way back to the games while play is locked', () => {
+    const { screen, $ } = render();
+
+    screen.setLocked(true);
+    expect($('.category-screen__back').hidden).toBe(true);
+
+    screen.setLocked(false);
+    expect($('.category-screen__back').hidden).toBe(false);
+  });
+
   it('moves keyboard focus to its title when asked', () => {
     const { screen, $ } = render();
     screen.element.hidden = false;

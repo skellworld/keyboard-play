@@ -17,6 +17,8 @@ export interface CategoryScreen {
   readonly element: HTMLElement;
   /** 화면이 나타났을 때 키보드·화면 읽기 사용자가 여기서 시작하도록 제목에 초점을 둔다. */
   focus(): void;
+  /** 놀이 중에 열었으면 놀이 선택으로 가는 버튼을 숨긴다: 아이가 잠금 밖으로 나가지 않게. */
+  setLocked(locked: boolean): void;
 }
 
 function createCategoryTile(
@@ -53,15 +55,20 @@ export function createCategoryScreen(options: CategoryScreenOptions): CategorySc
   const all = button('category-screen__all', '모두 보기', () => options.onChoose('all'));
   all.dataset.choice = 'all';
 
-  element.append(
-    title,
-    tiles,
-    all,
-    button('choice-screen__corner-button category-screen__back', '← 놀이 고르기', options.onBack),
+  const back = button(
+    'choice-screen__corner-button category-screen__back',
+    '← 놀이 고르기',
+    options.onBack,
   );
+
+  element.append(title, tiles, all, back);
 
   return {
     element,
     focus: () => title.focus({ preventScroll: true }),
+    setLocked(locked) {
+      back.hidden = locked;
+      element.classList.toggle('category-screen--locked', locked);
+    },
   };
 }

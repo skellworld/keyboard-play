@@ -3,6 +3,7 @@ import {
   acceptsPlayInput,
   CONFIRM_EXIT_MS,
   INITIAL_APP_STATE,
+  isLocked,
   reduceApp,
   type AppEvent,
   type AppState,
@@ -24,9 +25,39 @@ describe('reduceApp', () => {
   it('goes through the category choice to the word cards, and back', () => {
     const choosing = run([{ type: 'CHOOSE_CARDS' }]);
 
-    expect(choosing).toEqual({ screen: 'category' });
+    expect(choosing).toEqual({ screen: 'category', duringPlay: false });
     expect(reduceApp(choosing, { type: 'START' })).toEqual({ screen: 'playing' });
     expect(reduceApp(choosing, { type: 'CHOOSE_GAME' })).toEqual({ screen: 'home' });
+  });
+
+  describe('changing cards during play', () => {
+    const choosing = run([{ type: 'CHOOSE_CARDS' }, { type: 'START' }, { type: 'CHANGE_CARDS' }]);
+
+    it('opens the category choice without ending the locked play', () => {
+      expect(choosing).toEqual({ screen: 'category', duringPlay: true });
+      expect(isLocked(choosing)).toBe(true);
+      expect(isLocked({ screen: 'category', duringPlay: false })).toBe(false);
+      expect(reduceApp(choosing, { type: 'START' })).toEqual({ screen: 'playing' });
+    });
+
+    it('does not let a child leave to the game choice', () => {
+      expect(reduceApp(choosing, { type: 'CHOOSE_GAME' })).toBe(choosing);
+    });
+
+    it('still exits with the corner hold, and comes back when nobody confirms', () => {
+      const confirming = reduceApp(choosing, { type: 'EXIT_HOLD_COMPLETED', now: 0 });
+
+      expect(confirming.screen).toBe('confirmExit');
+      expect(reduceApp(confirming, { type: 'EXIT_CONFIRMED', now: 1 }).screen).toBe('parentMenu');
+      expect(reduceApp(confirming, { type: 'TICK', now: CONFIRM_EXIT_MS })).toEqual(choosing);
+    });
+
+    it('stays locked when fullscreen is lost: the next choice asks for it again', () => {
+      const confirming = reduceApp(choosing, { type: 'EXIT_HOLD_COMPLETED', now: 0 });
+
+      expect(reduceApp(choosing, { type: 'FULLSCREEN_LOST' })).toBe(choosing);
+      expect(reduceApp(confirming, { type: 'FULLSCREEN_LOST' })).toBe(confirming);
+    });
   });
 
   it('pauses when fullscreen is lost while playing', () => {
@@ -148,7 +179,12 @@ describe('reduceApp', () => {
     [{ screen: 'paused' }, { type: 'FULLSCREEN_LOST' }],
     [{ screen: 'playing' }, { type: 'CHOOSE_GAME' }],
     [{ screen: 'playing' }, { type: 'CHOOSE_CARDS' }],
-    [{ screen: 'category' }, { type: 'OPEN_MENU' }],
+    [{ screen: 'paused' }, { type: 'CHANGE_CARDS' }],
+    [
+      { screen: 'category', duringPlay: false },
+      { type: 'EXIT_HOLD_COMPLETED', now: 0 },
+    ],
+    [{ screen: 'category', duringPlay: false }, { type: 'OPEN_MENU' }],
     [{ screen: 'paused' }, { type: 'CHOOSE_GAME' }],
     [{ screen: 'parentMenu', canReplay: false }, { type: 'START' }],
     [{ screen: 'parentMenu', canReplay: true }, { type: 'FULLSCREEN_LOST' }],

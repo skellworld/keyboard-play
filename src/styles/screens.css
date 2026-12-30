@@ -87,6 +87,11 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
+/* 놀이 중에 열었을 때 뒤의 카드가 비치지 않게 */
+.category-screen--locked {
+  background: var(--color-bg);
+}
+
 /* 버튼이 아니라 돌아왔을 때 읽기 시작할 자리라서 테두리를 그리지 않는다 */
 .choice-screen__title:focus {
   outline: none;

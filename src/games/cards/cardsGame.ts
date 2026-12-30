@@ -14,7 +14,11 @@ import { actionAt, createCardView, preloadPhoto } from './cardView';
 import { createDeck, currentCard, goNext, goPrevious, type Deck } from './deck';
 
 /** 낱말 카드: 고른 분야의 카드를 한 장씩 보여 주고 읽는다. 만들면 바로 첫 카드가 나온다. */
-export function createCardsGame(context: GameContext, choice: CardChoice): Game {
+export function createCardsGame(
+  context: GameContext,
+  choice: CardChoice,
+  onChangeCards: () => void,
+): Game {
   const { feedback, getSettings, now, random } = context;
   const cards = cardsIn(choice);
   const view = createCardView();
@@ -31,7 +35,9 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
   let round = 0;
 
   function freshDeck(): Deck {
-    return createDeck(cards, getSettings().cardOrder, random);
+    // 숫자는 세는 순서가 중요해서 섞지 않는다.
+    const order = choice === 'number' ? 'fixed' : getSettings().cardOrder;
+    return createDeck(cards, order, random);
   }
 
   function slideAt(index: number): Slide | undefined {
@@ -122,6 +128,10 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
     }
     if (action === 'turn') {
       turn();
+      return;
+    }
+    if (action === 'change') {
+      onChangeCards();
       return;
     }
     const card = currentCard(deck);

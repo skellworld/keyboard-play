@@ -19,19 +19,15 @@ import { createHomeScreen, detectPlatform, type Platform } from '../ui/homeScree
 import { createHoldRing } from '../ui/holdRing';
 import { createParentMenu } from '../ui/parentMenu';
 import { createPauseOverlay } from '../ui/pauseOverlay';
-import { INITIAL_APP_STATE, reduceApp, type AppEvent, type AppState } from './appState';
+import { INITIAL_APP_STATE, isLocked, reduceApp, type AppEvent, type AppState } from './appState';
 import { createExitWatcher } from './exitWatcher';
 
 const APP_TITLE = '아이 놀이방';
-/** 잠금이 걸려 있고 나가기 판정이 돌아가는 화면 */
-const LOCKED_SCREENS: ReadonlySet<AppState['screen']> = new Set([
-  'playing',
-  'paused',
-  'confirmExit',
-]);
+/** 하던 놀이로 돌아올 수 있는 화면. 다른 화면에서 시작하면 놀이를 새로 만든다. */
+const RESUMABLE_FROM: ReadonlySet<AppState['screen']> = new Set(['paused', 'confirmExit']);
 const CONFIRM_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter']);
 const MS_PER_SECOND = 1000;
-/** 확인 화면·일시정지 화면이 뜬 직후의 입력은 받지 않는다 (아이가 마구 누르던 손이 그대로 닿는 것 방지) */
+/** 확인·일시정지 화면과 놀이 중의 분야 선택이 뜬 직후의 입력은 받지 않는다 (아이가 마구 누르던 손이 그대로 닿는 것 방지) */
 const ARRIVAL_GRACE_MS = 500;
 
 export interface MountOptions {
@@ -139,7 +135,11 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   });
   const category = createCategoryScreen({
     onChoose: (choice: CardChoice) => {
-      createGame = () => createCardsGame(gameContext, choice);
+      if (isLocked(state) && !settled()) {
+        return; // "다른 카드" 버튼을 누른 손이 그대로 분야까지 누르지 않게
+      }
+      createGame = () =>
+        createCardsGame(gameContext, choice, () => dispatch({ type: 'CHANGE_CARDS' }));
       beginPlay({ type: 'START' });
     },
     onBack: () => dispatch({ type: 'CHOOSE_GAME' }),
@@ -212,7 +212,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
       game?.suspend();
     }
     // 일시정지·나가기 확인에서 돌아올 때는 하던 놀이를 이어 간다.
-    if (next.screen === 'playing' && !LOCKED_SCREENS.has(previous.screen)) {
+    if (next.screen === 'playing' && !RESUMABLE_FROM.has(previous.screen)) {
       replaceGame(createGame());
     }
     if (next.screen === 'confirmExit' && previous.screen !== 'confirmExit') {
@@ -238,7 +238,12 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
 
   function render(): void {
     home.element.hidden = state.screen !== 'home';
-    category.element.hidden = state.screen !== 'category';
+    // 나가기를 묻는 동안에도 뒤에 그대로 보여 준다.
+    const choosing =
+      state.screen === 'category' ||
+      (state.screen === 'confirmExit' && state.returnTo === 'category');
+    category.element.hidden = !choosing;
+    category.setLocked(isLocked(state));
     // 다른 화면에 가려진 놀이의 버튼으로 Tab 초점이 가지 않게 한다.
     gameSlot.toggleAttribute('inert', state.screen !== 'playing');
     pauseOverlay.hidden = state.screen !== 'paused';
@@ -246,15 +251,14 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     if (state.screen !== 'confirmExit') {
       confirm.hide();
     }
-    if (!LOCKED_SCREENS.has(state.screen)) {
+    if (!isLocked(state)) {
       ring.setProgress(0);
     }
   }
 
   /** 누르고 있는 것이 있거나 확인 화면일 때만 프레임을 돌린다 (태블릿 배터리 절약). */
   function scheduleFrame(): void {
-    const needed =
-      LOCKED_SCREENS.has(state.screen) && (state.screen === 'confirmExit' || watcher.isActive());
+    const needed = isLocked(state) && (state.screen === 'confirmExit' || watcher.isActive());
     if (frameId === null && needed) {
       frameId = requestFrame(onFrame);
     }
@@ -263,7 +267,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   /** 매 프레임: 나가기 판정 진행, 확인 화면의 남은 시간. */
   function onFrame(): void {
     frameId = null;
-    if (!LOCKED_SCREENS.has(state.screen)) {
+    if (!isLocked(state)) {
       return;
     }
     const time = now();
@@ -356,7 +360,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   );
   document.addEventListener('visibilitychange', onVisibilityChange);
   gameSlot.addEventListener('pointerdown', onGamePointerDown);
-  const removeGuards = installGuards(window, () => LOCKED_SCREENS.has(state.screen));
+  const removeGuards = installGuards(window, () => isLocked(state));
   const stopLostListener = screenLock.onFullscreenLost(() => {
     watcher.reset();
     dispatch({ type: 'FULLSCREEN_LOST' });

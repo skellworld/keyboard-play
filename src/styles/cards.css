@@ -48,6 +48,11 @@
   }
 }
 
+/*
+ * 카드 움직임은 기기의 "움직임 줄이기"와 상관없이 보여 준다 (사용자 요청).
+ * 놀이의 중심이고, 윈도우에서 애니메이션 효과를 꺼 둔 PC에서는 카드가 순간이동해 버린다.
+ */
+
 /* ---------- 탁자 위의 카드 (자리는 cardStage.ts가 data-place로 정한다) ---------- */
 
 .cards__frame {
@@ -326,6 +331,58 @@
   pointer-events: none;
 }
 
+/* ---------- 다른 카드 보기 (왼쪽 위에 작게) ---------- */
+
+.cards__change {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--color-ink-soft);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(59 47 42 / 0.12);
+}
+
+/* 네모 네 개: 분야 고르기 */
+.cards__change::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: conic-gradient(var(--color-primary) 0 0) 0 0 / 7px 7px;
+  background-repeat: space;
+}
+
+.cards__change:active {
+  background: #fff;
+}
+
+/* 카드 옆 자리가 좁은 가로 화면에서는 그림만 */
+@media (min-aspect-ratio: 1/1) and (max-width: 899px),
+  (min-aspect-ratio: 1/1) and (max-aspect-ratio: 5/4) {
+  .cards__change {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .cards__change-text {
+    display: none;
+  }
+}
+
 /* ---------- 다 봤어요 ---------- */
 
 .cards__finish {
@@ -369,16 +426,4 @@
 
 .cards__finish-text {
   font-size: 1.4em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stage-card,
-  .stage-card::after,
-  .word-card__flipper,
-  .cards__finish .cards__star {
-    animation-duration: 1ms !important;
-    animation-delay: 0ms !important;
-    transition-delay: 0ms !important;
-    transition-duration: 1ms !important;
-  }
 }

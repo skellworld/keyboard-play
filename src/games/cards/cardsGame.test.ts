@@ -20,6 +20,7 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
     hasVoice: () => true,
     dispose: vi.fn(),
   };
+  const onChangeCards = vi.fn();
   const game = createCardsGame(
     {
       feedback,
@@ -29,6 +30,7 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
       viewport: () => ({ width: 1000, height: 800 }),
     },
     choice,
+    onChangeCards,
   );
   const at = (place: string) =>
     game.element.querySelector<HTMLElement>(`[data-place="${place}"]`) as HTMLElement;
@@ -41,7 +43,15 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
   };
   const arrow = (direction: 'next' | 'previous') =>
     game.element.querySelector(`.cards__${direction}`) as HTMLButtonElement;
-  return { game, feedback, $, at, arrow, word: () => $('.word-card__word')?.textContent };
+  return {
+    game,
+    feedback,
+    onChangeCards,
+    $,
+    at,
+    arrow,
+    word: () => $('.word-card__word')?.textContent,
+  };
 }
 
 /** 앞 카드를 충분히 본 뒤에 키를 누른다. */
@@ -84,6 +94,19 @@ describe('createCardsGame', () => {
 
   it('shuffles unless the parent chose the fixed order', () => {
     expect(setup('food', { cardOrder: 'shuffled' }).word()).not.toBe('사과');
+  });
+
+  it('always counts the number cards from 1 to 10, and again from 1', () => {
+    const { game, $ } = setup('number', { cardOrder: 'shuffled' });
+    const seen = Array.from({ length: 10 }, () => {
+      const numeral = $('.word-card__numeral').textContent;
+      press(game, 'ArrowRight');
+      return numeral;
+    });
+
+    expect(seen).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    press(game, 'ArrowRight');
+    expect($('.word-card__numeral').textContent).toBe('1');
   });
 
   it('shows the word itself, large, when the photo cannot be loaded', () => {
@@ -360,6 +383,19 @@ describe('createCardsGame', () => {
     expect(at('current').getAttribute('aria-label')).toBe('일, 다시 듣기');
   });
 
+  it('asks for other cards with one tap of the small button, but not with a swipe over it', () => {
+    const { game, onChangeCards, word } = setup();
+    const button = game.element.querySelector('.cards__change') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('다른 카드 보기');
+
+    drag(game, button, 40, 140);
+    expect(onChangeCards).not.toHaveBeenCalled();
+    drag(game, button, 40, 42);
+
+    expect(onChangeCards).toHaveBeenCalledTimes(1);
+    expect(word()).toBe('사과');
+  });
+
   it('asks for no photo of a number card', () => {
     const requested = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
 
@@ -569,6 +605,15 @@ describe('createCardsGame', () => {
       press(game, 'ArrowLeft');
 
       expect(at('current')).toBe(first);
+      expect(first.classList).not.toContain('is-new');
+    });
+
+    it('does not fade in again when the first fade was cut short', () => {
+      const { game, at } = setup();
+      const first = at('current');
+
+      press(game, 'ArrowRight');
+
       expect(first.classList).not.toContain('is-new');
     });
 

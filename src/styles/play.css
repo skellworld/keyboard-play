@@ -195,6 +195,11 @@
   pointer-events: none;
 }
 
+/* 놀이 중에 연 분야 선택 위에도 나가기 모서리를 보여 준다. */
+.exit-corner:has(~ .category-screen--locked:not([hidden])) {
+  z-index: 11;
+}
+
 /* ---------- 움직임 줄이기 설정 ---------- */
 
 @media (prefers-reduced-motion: reduce) {

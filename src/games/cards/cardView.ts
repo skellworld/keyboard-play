@@ -31,12 +31,14 @@ export function createCardView(): CardView {
   element.setAttribute('aria-label', '낱말 카드');
   const previous = actionButton('cards__arrow cards__previous', 'previous', '이전 카드');
   const next = actionButton('cards__arrow cards__next', 'next', '다음 카드');
+  const change = actionButton('cards__change', 'change', '다른 카드 보기');
+  change.append(el('span', 'cards__change-text', '다른 카드'));
   const frame = el('div', 'cards__frame');
   const stage = createCardStage(frame);
   // 읽어주기를 꺼도 화면 읽기 프로그램은 새 낱말을 알려 준다.
   const announcer = el('span', 'visually-hidden');
   announcer.setAttribute('aria-live', 'polite');
-  element.append(previous, frame, next, announcer);
+  element.append(previous, frame, next, change, announcer);
 
   return {
     element,

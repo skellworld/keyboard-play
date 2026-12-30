@@ -214,11 +214,63 @@ test('숫자 카드는 앞에 큰 숫자, 뒤에 큰 한글이 나온다', async
   await expect(onCard(page, '.word-card__english')).toHaveCount(0);
 });
 
+test('왼쪽 위 버튼으로 전체화면을 유지한 채 다른 카드로 바꾼다', async ({ page }) => {
+  await openCards(page, '동물');
+  const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
+  expect(await isFullscreen()).toBe(true);
+
+  await page.getByRole('button', { name: '다른 카드 보기' }).click();
+  await expect(page.locator('.category-screen')).toBeVisible();
+  await expect(page.getByRole('button', { name: '놀이 고르기' })).toBeHidden();
+  expect(await isFullscreen()).toBe(true);
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: '과일·채소' }).click();
+
+  await expect(word(page)).toHaveText('사과');
+  expect(await isFullscreen()).toBe(true);
+  await expect(page.locator('.pause-overlay')).toBeHidden();
+});
+
 test('분야 선택에서 놀이 선택으로 돌아갈 수 있다', async ({ page }) => {
   await page.getByRole('button', { name: '낱말 카드' }).click();
   await page.getByRole('button', { name: '놀이 고르기' }).click();
 
   await expect(page.locator('.home-screen')).toBeVisible();
+});
+
+test.describe('기기에서 움직임을 줄였을 때', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  for (const [how, flip] of [
+    ['방향키', (page: Page) => page.keyboard.press('ArrowRight')],
+    ['화살표 버튼', (page: Page) => page.locator('.cards__next').click()],
+  ] as const) {
+    test(`${how}로 넘겨도 카드가 옆으로 빠졌다가 바닥에 놓인다`, async ({ page }) => {
+      await openCards(page, '동물');
+      const card = page.locator(CARD);
+      const start = (await card.boundingBox())?.x ?? 0;
+      // 넘기는 동안 카드가 가장 왼쪽으로 간 자리를 잰다.
+      const leftmost = card.evaluate(
+        (element) =>
+          new Promise<number>((resolve) => {
+            const since = performance.now();
+            const watch = (lowest: number): void => {
+              const x = Math.min(lowest, element.getBoundingClientRect().x);
+              if (performance.now() - since > 1200) {
+                resolve(x);
+              } else {
+                requestAnimationFrame(() => watch(x));
+              }
+            };
+            watch(Number.POSITIVE_INFINITY);
+          }),
+      );
+      await flip(page);
+
+      expect(await leftmost).toBeLessThan(start - 300);
+      await expect(word(page)).toHaveText('고양이');
+    });
+  }
 });
 
 test.describe('터치 화면', () => {
@@ -292,6 +344,9 @@ for (const [name, width, height] of [
         ),
       );
 
+      const change = await page.locator('.cards__change').boundingBox();
+      expect(change).not.toBeNull();
+
       for (const box of boxes) {
         expect(box).not.toBeNull();
         if (!box) {
@@ -303,6 +358,11 @@ for (const [name, width, height] of [
         expect(box.y + box.height).toBeLessThanOrEqual(height);
         const coversCorner = box.x + box.width > width - 80 && box.y < 80;
         expect(coversCorner).toBe(false);
+        // 왼쪽 위의 "다른 카드" 버튼과도 겹치지 않는다.
+        const overlapsChange =
+          box.x < (change?.x ?? 0) + (change?.width ?? 0) &&
+          box.y < (change?.y ?? 0) + (change?.height ?? 0);
+        expect(overlapsChange).toBe(false);
       }
       const [card, ...arrows] = boxes;
       for (const arrow of arrows) {

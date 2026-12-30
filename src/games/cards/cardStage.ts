@@ -88,6 +88,9 @@ export function createCardStage(frame: HTMLElement): CardStage {
 
   function put({ piece: { element } }: Placed, place: Place): void {
     const leaves = element.dataset.place === 'current' && place !== 'current';
+    if (element.dataset.place) {
+      element.classList.remove('is-new'); // 나타나는 움직임은 처음 놓일 때만
+    }
     element.dataset.place = place;
     element.toggleAttribute('inert', place !== 'current');
     element.classList.remove('is-held', 'is-revealed');

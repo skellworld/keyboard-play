@@ -2,7 +2,7 @@ import type { Point } from '../../input/holdDetector';
 
 /** 카드 조작 규칙 (순수 함수): 키·손짓 → 다음 / 이전 / 뒤집기 / 다시 듣기, 연타 제한. */
 /** turn: 그림 면과 큰 낱말 면을 바꾼다. repeat: 낱말 다시 듣기. */
-export type CardAction = 'next' | 'previous' | 'turn' | 'repeat';
+export type CardAction = 'next' | 'previous' | 'turn' | 'repeat' | 'change';
 export type Gesture = 'next' | 'previous' | 'turn' | 'tap';
 /** across: 옆으로 (넘기기), along: 위아래로 (뒤집기) */
 export type DragAxis = 'across' | 'along';

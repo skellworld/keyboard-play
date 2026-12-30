@@ -11,6 +11,8 @@
  *                   parentMenu ──START──► playing
  *
  * home ──CHOOSE_CARDS──► category ──START──► playing (category ──CHOOSE_GAME──► home)
+ * playing ──CHANGE_CARDS──► category(duringPlay) ──START──► playing
+ *   놀이 중에 연 분야 선택은 잠긴 채다: home으로 못 가고, EXIT_HOLD_COMPLETED로만 나간다.
  * home ──OPEN_MENU──► parentMenu ──CHOOSE_GAME──► home
  * home에서 연 부모 메뉴(canReplay: false)에서는 START를 받지 않는다: 놀이를 먼저 골라야 한다.
  *
@@ -19,12 +21,13 @@
 
 export const CONFIRM_EXIT_MS = 5000;
 
-export type ResumableScreen = 'playing' | 'paused';
+/** 나가기를 확인하지 않으면 돌아갈 화면 (category는 놀이 중에 연 분야 선택) */
+export type ResumableScreen = 'playing' | 'paused' | 'category';
 
 export type AppState =
   | { readonly screen: 'home' }
-  /** 낱말 카드의 분야 선택 */
-  | { readonly screen: 'category' }
+  /** 낱말 카드의 분야 선택. duringPlay: 놀이 중에 다른 카드로 바꾸려고 열었다 (잠금 유지) */
+  | { readonly screen: 'category'; readonly duringPlay: boolean }
   | { readonly screen: 'playing' }
   | { readonly screen: 'paused' }
   | {
@@ -43,6 +46,7 @@ export type AppEvent =
   | { readonly type: 'OPEN_MENU' }
   | { readonly type: 'CHOOSE_GAME' }
   | { readonly type: 'CHOOSE_CARDS' }
+  | { readonly type: 'CHANGE_CARDS' }
   | { readonly type: 'FULLSCREEN_LOST' }
   | { readonly type: 'RESUME' }
   | { readonly type: 'EXIT_HOLD_COMPLETED'; readonly now: number }
@@ -53,7 +57,8 @@ export type AppEvent =
 const PLAYING: AppState = Object.freeze({ screen: 'playing' });
 const PAUSED: AppState = Object.freeze({ screen: 'paused' });
 const HOME: AppState = Object.freeze({ screen: 'home' });
-const CATEGORY: AppState = Object.freeze({ screen: 'category' });
+const CATEGORY: AppState = Object.freeze({ screen: 'category', duringPlay: false });
+const CATEGORY_DURING_PLAY: AppState = Object.freeze({ screen: 'category', duringPlay: true });
 const MENU_FROM_HOME: AppState = Object.freeze({ screen: 'parentMenu', canReplay: false });
 const MENU_AFTER_PLAY: AppState = Object.freeze({ screen: 'parentMenu', canReplay: true });
 
@@ -66,15 +71,21 @@ export function reduceApp(state: AppState, event: AppEvent): AppState {
     case 'OPEN_MENU':
       return state.screen === 'home' ? MENU_FROM_HOME : state;
     case 'CHOOSE_GAME':
-      return state.screen === 'parentMenu' || state.screen === 'category' ? HOME : state;
+      return state.screen === 'parentMenu' || (state.screen === 'category' && !state.duringPlay)
+        ? HOME
+        : state;
     case 'CHOOSE_CARDS':
       return state.screen === 'home' ? CATEGORY : state;
+    case 'CHANGE_CARDS':
+      return state.screen === 'playing' ? CATEGORY_DURING_PLAY : state;
     case 'RESUME':
       return state.screen === 'paused' ? PLAYING : state;
     case 'FULLSCREEN_LOST':
       return onFullscreenLost(state);
     case 'EXIT_HOLD_COMPLETED':
-      return state.screen === 'playing' || state.screen === 'paused'
+      return state.screen === 'playing' ||
+        state.screen === 'paused' ||
+        (state.screen === 'category' && state.duringPlay)
         ? { screen: 'confirmExit', deadline: event.now + CONFIRM_EXIT_MS, returnTo: state.screen }
         : state;
     case 'EXIT_CONFIRMED':
@@ -107,11 +118,25 @@ function onFullscreenLost(state: AppState): AppState {
   if (state.screen === 'confirmExit' && state.returnTo === 'playing') {
     return { ...state, returnTo: 'paused' };
   }
+  // 놀이 중에 연 분야 선택은 그대로 잠겨 있다: 분야를 고르면 다시 전체화면이 된다.
   return state;
 }
 
 function screenFor(screen: ResumableScreen): AppState {
+  if (screen === 'category') {
+    return CATEGORY_DURING_PLAY;
+  }
   return screen === 'playing' ? PLAYING : PAUSED;
+}
+
+/** 잠금이 걸려 있고 나가기 판정이 돌아가는 화면인지 */
+export function isLocked(state: AppState): boolean {
+  return (
+    state.screen === 'playing' ||
+    state.screen === 'paused' ||
+    state.screen === 'confirmExit' ||
+    (state.screen === 'category' && state.duringPlay)
+  );
 }
 
 /** 놀이 입력(글자·효과 생성)을 받아도 되는 화면인지 */
