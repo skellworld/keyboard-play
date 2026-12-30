@@ -309,6 +309,9 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   const onPointerMove = (event: PointerEvent): void => {
     watcher.pointerMove(pointerIdOf(event), pointOf(event));
     scheduleFrame();
+    if (state.screen === 'playing') {
+      game?.handlePointerMove(gamePointerOf(event));
+    }
   };
   const onPointerEnd = (event: PointerEvent): void => watcher.pointerUp(pointerIdOf(event));
   const onPointerUp = (event: PointerEvent): void => {

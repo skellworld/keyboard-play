@@ -20,12 +20,31 @@ function declaredRanges(css: string): ReadonlyArray<readonly [number, number]> {
     });
 }
 
+const PHOTO_CARDS = WORD_CARDS.filter((card) => card.numeral === null);
+
 describe('WORD_CARDS', () => {
   it('has the agreed 50 words in every category', () => {
     expect(cardsIn('animal')).toHaveLength(50);
     expect(cardsIn('vehicle')).toHaveLength(50);
     expect(cardsIn('food')).toHaveLength(50);
-    expect(cardsIn('all')).toHaveLength(150);
+    expect(PHOTO_CARDS).toHaveLength(150);
+    expect(cardsIn('all')).toHaveLength(160);
+  });
+
+  it('counts from 1 to 10 with the Korean number names on the back, without English', () => {
+    expect(cardsIn('number').map(({ numeral, word }) => `${numeral} ${word}`)).toEqual([
+      '1 일',
+      '2 이',
+      '3 삼',
+      '4 사',
+      '5 오',
+      '6 육',
+      '7 칠',
+      '8 팔',
+      '9 구',
+      '10 십',
+    ]);
+    expect(cardsIn('number').every(({ english }) => english === null)).toBe(true);
   });
 
   it('uses unique, file-name-safe ids', () => {
@@ -41,20 +60,20 @@ describe('WORD_CARDS', () => {
     expect(new Set(words).size).toBe(words.length);
   });
 
-  it('has an English word for every card, each one different', () => {
-    const english = WORD_CARDS.map((card) => card.english);
+  it('has an English word for every photo card, each one different', () => {
+    const english = PHOTO_CARDS.map((card) => card.english);
 
     english.forEach((word) => expect(word).toMatch(/^[A-Za-z]+( [a-z]+)*$/));
     expect(new Set(english).size).toBe(english.length);
     expect(WORD_CARDS.find((card) => card.id === 'rabbit')?.english).toBe('rabbit');
   });
 
-  it('has a photo file for every card and no leftover files', () => {
-    expect(byName(PHOTO_IDS)).toEqual(byName(WORD_CARDS.map((card) => card.id)));
+  it('has a photo file for every photo card and no leftover files', () => {
+    expect(byName(PHOTO_IDS)).toEqual(byName(PHOTO_CARDS.map((card) => card.id)));
   });
 
   it('records where every photo came from, and only freely reusable ones', () => {
-    expect(credits.map((credit) => credit.id)).toEqual(WORD_CARDS.map((card) => card.id));
+    expect(credits.map((credit) => credit.id)).toEqual(PHOTO_CARDS.map((card) => card.id));
     credits.forEach((credit) => {
       expect(['CC0', 'Public domain']).toContain(credit.license);
       expect(credit.source).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
@@ -66,8 +85,11 @@ describe('WORD_CARDS', () => {
     expect(cardPhotoUrl('police-car')).toBe(`${import.meta.env.BASE_URL}cards/police-car.webp`);
   });
 
-  it('shows a card of the same category on every category tile', () => {
-    CARD_CATEGORIES.forEach(({ id, coverId }) => {
+  it('shows a card of the same category on every category tile with a photo', () => {
+    const covers = CARD_CATEGORIES.filter(({ coverId }) => coverId !== null);
+
+    expect(covers).toHaveLength(3);
+    covers.forEach(({ id, coverId }) => {
       expect(cardsIn(id).map((card) => card.id)).toContain(coverId);
     });
   });
@@ -77,6 +99,7 @@ describe('WORD_CARDS', () => {
       ['animal', '동물'],
       ['vehicle', '탈것'],
       ['food', '과일·채소'],
+      ['number', '숫자'],
     ]);
   });
 
@@ -89,6 +112,7 @@ describe('WORD_CARDS', () => {
 
     expect(CARD_FONT_TEXT).toContain('강아지');
     expect(CARD_FONT_TEXT).toContain('rabbit');
+    expect(CARD_FONT_TEXT).toContain('10');
     expect(ranges.length).toBeGreaterThan(0);
     expect(missing).toEqual([]);
   });

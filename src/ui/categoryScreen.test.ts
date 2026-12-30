@@ -21,6 +21,7 @@ describe('createCategoryScreen', () => {
     ['animal', '동물'],
     ['vehicle', '탈것'],
     ['food', '과일·채소'],
+    ['number', '숫자'],
     ['all', '모두 보기'],
   ])('starts the %s cards with one tap', (choice, title) => {
     const { onChoose, $ } = render();
@@ -32,13 +33,14 @@ describe('createCategoryScreen', () => {
     expect(onChoose.mock.calls).toEqual([[choice]]);
   });
 
-  it('shows a photo on every category tile', () => {
-    const { screen } = render();
+  it('shows a photo on the photo categories and digits on the number tile', () => {
+    const { screen, $ } = render();
     const photos = [...screen.element.querySelectorAll('.picture-tile__photo')];
 
     expect(photos.map((photo) => photo.getAttribute('src'))).toEqual(
       ['dog', 'bus', 'apple'].map(cardPhotoUrl),
     );
+    expect($('[data-choice="number"] .picture-tile__art').textContent).toBe('123');
   });
 
   it('leaves no broken picture on a tile when its photo cannot be loaded', () => {

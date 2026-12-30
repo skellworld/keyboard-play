@@ -1,7 +1,16 @@
 import type { Game, GameContext, GamePointer } from '../game';
 import { cardsIn, type CardChoice } from './cardData';
-import { canFlip, cardActionForKey, gestureBetween, type CardAction } from './cardInput';
-import { actionAt, createCardView, preloadPhoto, type CardFace, type CardMotion } from './cardView';
+import type { CardFace } from './cardFace';
+import {
+  canFlip,
+  cardActionForKey,
+  dragAxis,
+  gestureBetween,
+  type CardAction,
+  type DragAxis,
+} from './cardInput';
+import type { Direction, Scene, Slide } from './cardStage';
+import { actionAt, createCardView, preloadPhoto } from './cardView';
 import { createDeck, currentCard, goNext, goPrevious, type Deck } from './deck';
 
 /** 낱말 카드: 고른 분야의 카드를 한 장씩 보여 주고 읽는다. 만들면 바로 첫 카드가 나온다. */
@@ -16,24 +25,41 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
   let shownAt = 0;
   /** 화면을 누르고 있는 손가락들. 따로 따라가서, 손바닥이 함께 닿아 있어도 밀 수 있다. */
   let pressed: ReadonlyMap<number, GamePointer> = new Map();
+  /** 카드를 끌고 있는 손가락. 한 번에 하나뿐이고, 처음 끈 방향으로만 움직인다. */
+  let drag: { readonly id: number; readonly axis: DragAxis } | null = null;
+  /** 몇 번째로 섞은 묶음인지: 다시 섞은 뒤의 같은 자리 카드와 구분한다. */
+  let round = 0;
 
   function freshDeck(): Deck {
     return createDeck(cards, getSettings().cardOrder, random);
   }
 
-  function render(motion: CardMotion): void {
-    shownAt = now();
-    const card = currentCard(deck);
-    if (card) {
-      view.showCard({ card, face, motion, isFirst: deck.index === 0 });
-    } else {
-      view.showFinish();
-    }
+  function slideAt(index: number): Slide | undefined {
+    const exists = index >= 0 && index <= deck.cards.length;
+    return exists ? { id: `${round}-${index}`, card: deck.cards[index] ?? null } : undefined;
   }
 
-  function show(next: Deck, direction: 'next' | 'previous'): void {
+  function scene(): Scene {
+    const { index } = deck;
+    return {
+      current: slideAt(index) as Slide,
+      older: slideAt(index - 2),
+      previous: slideAt(index - 1),
+      next: slideAt(index + 1),
+    };
+  }
+
+  /** 카드가 바뀌면 끌던 손가락은 잊는다: 새 카드가 옛 자리에서 끌려오지 않게. */
+  function forgetDrag(): void {
+    pressed = new Map([...pressed].filter(([id]) => id !== drag?.id));
+    drag = null;
+  }
+
+  function show(next: Deck, direction: Direction): void {
+    forgetDrag();
     deck = next;
-    render(direction);
+    shownAt = now();
+    view.show(scene(), face, direction);
     const card = currentCard(deck);
     if (card) {
       feedback.card(card.word);
@@ -54,6 +80,10 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
 
   function release(pointerId: number): void {
     pressed = new Map([...pressed].filter(([id]) => id !== pointerId));
+    if (drag?.id === pointerId) {
+      drag = null;
+      view.letGo();
+    }
   }
 
   /** 그림 면과 큰 낱말 면을 바꾸고 낱말을 다시 읽는다. */
@@ -63,16 +93,19 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
       return;
     }
     face = face === 'picture' ? 'word' : 'picture';
-    render('turn');
+    forgetDrag();
+    shownAt = now();
+    view.turnOver(face);
     feedback.word(card.word);
   }
 
-  function flip(direction: 'next' | 'previous'): void {
+  function flip(direction: Direction): void {
     if (!canFlip(shownAt, now())) {
       return;
     }
     const finished = currentCard(deck) === null;
     if (direction === 'next') {
+      round += finished ? 1 : 0;
       show(finished ? freshDeck() : goNext(deck), direction);
       return;
     }
@@ -113,18 +146,33 @@ export function createCardsGame(context: GameContext, choice: CardChoice): Game 
     handlePointerDown(pointer) {
       pressed = new Map([...pressed, [pointer.id, pointer]]);
     },
+    handlePointerMove(pointer) {
+      const from = pressed.get(pointer.id);
+      if (!from || (drag && drag.id !== pointer.id) || !canFlip(shownAt, now())) {
+        return;
+      }
+      const axis = drag?.axis ?? dragAxis(from, pointer);
+      if (axis) {
+        drag = { id: pointer.id, axis };
+        view.hold(axis, { x: pointer.x - from.x, y: pointer.y - from.y });
+      }
+    },
     handlePointerUp(pointer) {
       const from = pressed.get(pointer.id);
       if (!from) {
         return;
       }
-      release(pointer.id);
-      const gesture = gestureBetween(from, pointer);
+      const axis = drag?.id === pointer.id ? drag.axis : undefined;
+      const gesture = gestureBetween(from, pointer, axis);
       act(gesture === 'tap' ? actionAt(from.target) : gesture);
+      // 넘어갔으면 카드는 이미 날아가는 중이고, 아니면 여기서 제자리로 돌아간다.
+      release(pointer.id);
     },
     suspend(pointerId) {
       if (pointerId === undefined) {
         pressed = new Map();
+        drag = null;
+        view.letGo();
       } else {
         release(pointerId);
       }

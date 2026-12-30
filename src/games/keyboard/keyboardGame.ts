@@ -13,6 +13,7 @@ export function createKeyboardGame(context: GameContext): Game {
     handleKeyDown: (event) => controller.handleKeyDown(event),
     handlePointerDown: (pointer) => controller.handlePointerDown(pointer),
     // 누르는 순간에 반응하므로 떼거나 멈출 때 할 일이 없다.
+    handlePointerMove: () => undefined,
     handlePointerUp: () => undefined,
     suspend: () => undefined,
     destroy: () => stage.destroy(),

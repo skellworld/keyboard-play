@@ -43,7 +43,7 @@ test('한 번 열고 나면 인터넷 없이도 열리고 놀 수 있다', async
       );
       return ids.filter((_id, index) => !loaded[index]);
     },
-    WORD_CARDS.map((card) => card.id),
+    WORD_CARDS.filter((card) => card.numeral === null).map((card) => card.id),
   );
   expect(missingPhotos).toEqual([]);
 });

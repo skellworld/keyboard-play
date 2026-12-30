@@ -75,7 +75,7 @@ test('낱말 카드는 기기 음성이 아니라 음성 파일로 낱말을 읽
 
   await expect.poll(() => page.evaluate(() => window.__audio.clipStarts)).toBe(1);
 
-  const word = (await page.locator('.word-card__word').textContent()) ?? '';
+  const word = (await page.locator('[data-place="current"] .word-card__word').textContent()) ?? '';
   expect(voiceRequests.some((url) => url.endsWith(`/${voiceClipFile(word)}`))).toBe(true);
   expect(await page.evaluate(() => window.__audio.spoken)).toEqual([]);
 });

@@ -28,6 +28,8 @@ export interface Game {
   readonly element: HTMLElement;
   handleKeyDown(event: KeyboardEvent): void;
   handlePointerDown(pointer: GamePointer): void;
+  /** 누르지 않고 지나가는 마우스도 온다. */
+  handlePointerMove(pointer: GamePointer): void;
   handlePointerUp(pointer: GamePointer): void;
   /** 하던 손짓을 잊는다: 터치 하나가 취소되면 그 id만, 놀이가 멈추면(id 없음) 전부. */
   suspend(pointerId?: number): void;

@@ -4,7 +4,11 @@
   --card-animal: #d9efe3;
   --card-vehicle: #d8e8fb;
   --card-food: #ffe3d6;
-  --duration-flip: 260ms; /* cardInput.ts FLIP_INTERVAL_MS보다 짧게 */
+  --card-number: #ffefb8;
+  /* 모두 cardInput.ts FLIP_INTERVAL_MS(700ms)보다 짧게 */
+  --duration-lay: 560ms;
+  --duration-turn: 520ms;
+  --duration-settle: 320ms;
 }
 
 /* 카드는 항상 정사각형. 남는 자리에 버튼과 나가기 모서리(80px)가 들어가 카드를 가리지 않는다. */
@@ -44,11 +48,17 @@
   }
 }
 
-/* ---------- 카드 ---------- */
+/* ---------- 탁자 위의 카드 (자리는 cardStage.ts가 data-place로 정한다) ---------- */
 
-.word-card,
-.cards__finish {
+.cards__frame {
   position: relative;
+  isolation: isolate;
+}
+
+.stage-card {
+  --reveal: 0;
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
   width: 100%;
@@ -56,37 +66,172 @@
   padding: 0;
   border: 0;
   border-radius: 9%;
+  background: none;
   color: var(--color-text);
   font-family: var(--font-display);
   /* 글자 크기를 카드에 맞춘다 (1em = 카드의 12%) */
   font-size: calc(var(--card-size) * 0.12);
   line-height: 1;
-  box-shadow: var(--shadow-soft);
-  animation: card-in var(--duration-flip) var(--ease-fly) both;
+  transition: transform var(--duration-settle) var(--ease-fly);
+  will-change: transform;
 }
 
+/* 바닥에 깔린 카드는 조금 작고 어둡다: 지금 카드가 손 가까이 떠 있는 것처럼 보인다. */
+.stage-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #3b2f2a;
+  opacity: 0;
+  transition: opacity var(--duration-settle) ease-out;
+  pointer-events: none;
+}
+
+.stage-card[data-place='current'] {
+  z-index: 3;
+  transform: translate(var(--drag-x, 0px), var(--drag-y, 0px)) rotate(var(--drag-tilt, 0deg))
+    scale(1);
+}
+
+/* 밑의 카드: 위의 카드를 끄는 만큼(--reveal 0~1) 반듯해지며 올라온다. */
+.stage-card:not([data-place='current']) {
+  --rest: calc(1 - var(--reveal));
+  transform: translate(calc(var(--rest-x) * var(--rest)), calc(var(--rest-y) * var(--rest)))
+    rotate(calc(var(--tilt, 0deg) * var(--rest))) scale(calc(1 - 0.06 * var(--rest)));
+}
+
+.stage-card:not([data-place='current'])::after {
+  opacity: calc(0.16 * var(--rest));
+}
+
+.stage-card[data-place='next'] {
+  --rest-x: 4%;
+  --rest-y: 2%;
+}
+
+.stage-card[data-place='previous'] {
+  --rest-x: -7%;
+  --rest-y: 3%;
+  z-index: 1;
+}
+
+.stage-card[data-place='older'] {
+  --rest-x: -9%;
+  --rest-y: 1%;
+}
+
+.stage-card.is-revealed {
+  z-index: 2;
+}
+
+/* 끄는 동안에는 손가락을 바로 따라간다. */
+.stage-card.is-held,
+.stage-card.is-revealed,
+.stage-card.is-revealed::after {
+  transition: none;
+}
+
+/* 넘긴 카드: 놓은 자리에서 옆으로 빠졌다가, 다른 카드 밑의 바닥에 내려앉는다. */
+.stage-card[data-leaving] {
+  transition: none;
+  animation: card-lay var(--duration-lay) ease-in-out;
+}
+
+.stage-card[data-leaving='previous'] {
+  --away: -106%;
+  --spin: -10deg;
+}
+
+.stage-card[data-leaving='next'] {
+  --away: 106%;
+  --spin: 10deg;
+}
+
+@keyframes card-lay {
+  0% {
+    z-index: 5;
+    transform: translate(var(--drag-x, 0px), var(--drag-y, 0px)) rotate(var(--drag-tilt, 0deg))
+      scale(1);
+  }
+
+  45% {
+    z-index: 5;
+    transform: translate(var(--away), 4%) rotate(var(--spin)) scale(1);
+  }
+
+  46% {
+    z-index: 1;
+  }
+}
+
+/* 새로 깔리는 카드는 스르르 나타난다. */
+.stage-card.is-new:not([data-leaving]) {
+  animation: card-dealt var(--duration-settle) ease-out;
+}
+
+@keyframes card-dealt {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 자리를 잃은 카드는 다 내려앉은 뒤에 스르르 사라진다. */
+.stage-card.is-retired {
+  opacity: 0;
+  transition:
+    transform var(--duration-settle) var(--ease-fly),
+    opacity 160ms ease-in 500ms;
+}
+
+/* ---------- 카드 한 장의 앞면과 뒷면 ---------- */
+
 .word-card--animal {
-  background: var(--card-animal);
+  --card-tint: var(--card-animal);
 }
 
 .word-card--vehicle {
-  background: var(--card-vehicle);
+  --card-tint: var(--card-vehicle);
 }
 
 .word-card--food {
-  background: var(--card-food);
+  --card-tint: var(--card-food);
 }
 
-.word-card--from-next {
-  --from: 12%;
+.word-card--number {
+  --card-tint: var(--card-number);
 }
 
-.word-card--from-previous {
-  --from: -12%;
+.word-card__flipper {
+  position: absolute;
+  inset: 0;
+  transform: perspective(calc(var(--card-size) * 2.4)) rotateX(var(--turn, 0deg));
+  transform-style: preserve-3d;
 }
 
-.word-card--from-turn {
-  animation-name: card-turn;
+.word-card__flipper.is-turning {
+  animation: card-turn var(--duration-turn) var(--ease-fly);
+}
+
+@keyframes card-turn {
+  from {
+    transform: perspective(calc(var(--card-size) * 2.4)) rotateX(var(--turn-from, 0deg));
+  }
+}
+
+.word-card__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9%;
+  background: var(--card-tint);
+  box-shadow: var(--shadow-soft);
+  backface-visibility: hidden;
+}
+
+.word-card__face--back {
+  transform: rotateX(180deg);
 }
 
 .word-card__picture {
@@ -110,18 +255,25 @@
 }
 
 /* 낱말을 크게: 사진을 못 불러온 카드와, 위아래로 밀어 뒤집은 낱말 면 */
-.word-card--large-word {
+.word-card__face--large-word {
   align-content: center;
 }
 
-.word-card--large-word .word-card__word {
+.word-card__face--large-word .word-card__word {
   position: static;
   padding: 0;
   background: none;
   box-shadow: none;
-  /* 다섯 글자부터 카드 너비에 맞게 줄인다 (--letters는 cardView.ts) */
+  /* 다섯 글자부터 카드 너비에 맞게 줄인다 (--letters는 cardFace.ts) */
   font-size: min(2.1em, 8.4em / var(--letters));
   white-space: nowrap;
+}
+
+/* 숫자 카드: 앞면의 숫자와 뒷면의 한글을 카드 가득 크게 */
+.word-card__numeral,
+.word-card--number .word-card__face--large-word .word-card__word {
+  padding-top: 0.08em; /* Jua는 글자가 위로 치우쳐 있다 */
+  font-size: 5.4em;
 }
 
 .word-card__english {
@@ -131,23 +283,10 @@
   white-space: nowrap;
 }
 
-@keyframes card-in {
-  from {
-    transform: translateX(var(--from, 0)) scale(0.94);
-    opacity: 0;
-  }
-}
-
-@keyframes card-turn {
-  from {
-    transform: perspective(900px) rotateX(70deg);
-    opacity: 0;
-  }
-}
-
 /* ---------- 앞뒤 버튼 ---------- */
 
 .cards__arrow {
+  z-index: 1;
   display: grid;
   place-items: center;
   width: var(--arrow-size);
@@ -193,6 +332,7 @@
   align-content: center;
   gap: 0.6em;
   background: var(--color-panel);
+  box-shadow: var(--shadow-soft);
 }
 
 .cards__stars {
@@ -201,26 +341,30 @@
 
 .cards__star {
   font-size: 1em;
-  animation: char-pop var(--duration-pop) var(--ease-pop) both;
+}
+
+/* 밑에 깔려 있을 때는 기다렸다가, 위로 나오면 터진다. */
+.cards__finish[data-place='current'] .cards__star {
+  animation: char-pop var(--duration-pop) var(--ease-pop) var(--star-delay, 0ms) both;
 }
 
 .cards__star:nth-child(2) {
   margin-top: -0.4em;
-  animation-delay: 120ms;
+  --star-delay: 120ms;
 }
 
 .cards__star:nth-child(3) {
   margin-top: -0.65em;
-  animation-delay: 240ms;
+  --star-delay: 240ms;
 }
 
 .cards__star:nth-child(4) {
   margin-top: -0.4em;
-  animation-delay: 360ms;
+  --star-delay: 360ms;
 }
 
 .cards__star:nth-child(5) {
-  animation-delay: 480ms;
+  --star-delay: 480ms;
 }
 
 .cards__finish-text {
@@ -228,10 +372,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .word-card,
-  .cards__finish,
-  .cards__star {
-    animation-duration: 1ms;
-    animation-delay: 0ms;
+  .stage-card,
+  .stage-card::after,
+  .word-card__flipper,
+  .cards__finish .cards__star {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }

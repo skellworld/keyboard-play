@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FLIP_INTERVAL_MS, canFlip, cardActionForKey, gestureBetween } from './cardInput';
+import {
+  DRAG_START_PX,
+  FLIP_INTERVAL_MS,
+  canFlip,
+  cardActionForKey,
+  dragAxis,
+  gestureBetween,
+} from './cardInput';
 
 const press = (code: string, init: Partial<KeyboardEventInit> = {}) =>
   cardActionForKey(new KeyboardEvent('keydown', { code, ...init }));
@@ -57,6 +64,29 @@ describe('gestureBetween', () => {
 
   it('ignores an exactly diagonal swipe, which could mean either', () => {
     expect(gestureBetween(from, { x: 500, y: 400 })).toBeNull();
+  });
+
+  it('keeps to the direction the card was already being dragged in', () => {
+    expect(gestureBetween(from, { x: 340, y: 420 }, 'across')).toBe('next');
+    expect(gestureBetween(from, { x: 500, y: 240 }, 'along')).toBe('turn');
+  });
+
+  it('does nothing when a dragged card is brought back before letting go', () => {
+    expect(gestureBetween(from, { x: 410, y: 400 }, 'across')).toBeNull();
+  });
+});
+
+describe('dragAxis', () => {
+  const from = { x: 400, y: 300 };
+
+  it('starts a drag only after the finger has clearly moved', () => {
+    expect(dragAxis(from, { x: 400 + DRAG_START_PX - 1, y: 300 })).toBeNull();
+    expect(dragAxis(from, { x: 400 + DRAG_START_PX, y: 303 })).toBe('across');
+    expect(dragAxis(from, { x: 404, y: 280 })).toBe('along');
+  });
+
+  it('waits while the direction is exactly diagonal', () => {
+    expect(dragAxis(from, { x: 420, y: 320 })).toBeNull();
   });
 });
 

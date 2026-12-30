@@ -25,7 +25,11 @@ function createCategoryTile(
 ): HTMLElement {
   const tile = createPictureTile({
     title,
-    art: createTileArt(id, [photo('picture-tile__photo', cardPhotoUrl(coverId))]),
+    art: createTileArt(id, [
+      coverId === null
+        ? el('span', 'picture-tile__digits', '123')
+        : photo('picture-tile__photo', cardPhotoUrl(coverId)),
+    ]),
     onSelect: () => onChoose(id),
   });
   tile.dataset.choice = id;
@@ -41,7 +45,7 @@ export function createCategoryScreen(options: CategoryScreenOptions): CategorySc
   const title = el('h2', 'choice-screen__title', '무엇을 볼까?');
   title.tabIndex = -1;
 
-  const tiles = el('div', 'choice-screen__tiles choice-screen__tiles--three');
+  const tiles = el('div', 'choice-screen__tiles choice-screen__tiles--four');
   tiles.append(
     ...CARD_CATEGORIES.map((category) => createCategoryTile(category, options.onChoose)),
   );

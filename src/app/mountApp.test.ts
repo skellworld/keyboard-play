@@ -302,7 +302,7 @@ describe('mountApp flow', () => {
   });
 
   describe('word cards', () => {
-    const word = () => $('.word-card__word').textContent;
+    const word = () => $('[data-place="current"] .word-card__word').textContent;
     const pointer = (type: string, target: Element, x: number) =>
       target.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 300, bubbles: true }));
     const leaveToMenu = () => {
@@ -349,8 +349,10 @@ describe('mountApp flow', () => {
       expect(word()).toBe('버스');
 
       clock += 700;
-      pointer('pointerdown', $('.word-card'), 600);
-      pointer('pointerup', $('.word-card'), 400);
+      pointer('pointerdown', $('[data-place="current"]'), 600);
+      pointer('pointermove', $('[data-place="current"]'), 500);
+      expect($('[data-place="current"]').classList).toContain('is-held');
+      pointer('pointerup', $('[data-place="current"]'), 400);
       expect(word()).toBe('택시');
       expect(feedback.card).toHaveBeenLastCalledWith('택시');
     });
@@ -359,9 +361,9 @@ describe('mountApp flow', () => {
       await startCards();
       clock += 700;
 
-      pointer('pointerdown', $('.word-card'), 600);
-      pointer('pointercancel', $('.word-card'), 500);
-      pointer('pointerup', $('.word-card'), 400);
+      pointer('pointerdown', $('[data-place="current"]'), 600);
+      pointer('pointercancel', $('[data-place="current"]'), 500);
+      pointer('pointerup', $('[data-place="current"]'), 400);
 
       expect(word()).toBe('자동차');
     });
@@ -370,11 +372,11 @@ describe('mountApp flow', () => {
       await startCards();
       clock += 700;
       key('keydown', 'ArrowRight');
-      pointer('pointerdown', $('.word-card'), 600);
+      pointer('pointerdown', $('[data-place="current"]'), 600);
 
       lockEnv.loseFullscreen();
       clock += 700;
-      pointer('pointerup', $('.word-card'), 400);
+      pointer('pointerup', $('[data-place="current"]'), 400);
       key('keydown', 'ArrowRight');
       $<HTMLButtonElement>('.pause-overlay').click();
       await flush();

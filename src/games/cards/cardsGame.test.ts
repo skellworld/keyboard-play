@@ -30,9 +30,18 @@ function setup(choice: CardChoice = 'food', settings: Partial<Settings> = {}) {
     },
     choice,
   );
-  const $ = <T extends HTMLElement>(selector: string) =>
-    game.element.querySelector<T>(selector) as T;
-  return { game, feedback, $, word: () => $('.word-card__word')?.textContent };
+  const at = (place: string) =>
+    game.element.querySelector<HTMLElement>(`[data-place="${place}"]`) as HTMLElement;
+  /** 지금 카드의 앞면에서 찾는다 (밑에 깔린 카드와 돌아가는 뒷면은 빼고). */
+  const $ = <T extends HTMLElement>(selector: string) => {
+    const card = at('current');
+    const face = card.querySelector('.word-card__face--front') ?? card;
+    const own = [card, face].find((element) => element.matches(selector));
+    return (own ?? face.querySelector(selector)) as T;
+  };
+  const arrow = (direction: 'next' | 'previous') =>
+    game.element.querySelector(`.cards__${direction}`) as HTMLButtonElement;
+  return { game, feedback, $, at, arrow, word: () => $('.word-card__word')?.textContent };
 }
 
 /** 앞 카드를 충분히 본 뒤에 키를 누른다. */
@@ -58,7 +67,7 @@ describe('createCardsGame', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('shows and reads the first card right away', () => {
-    const { feedback, word, $ } = setup();
+    const { feedback, $, word } = setup();
 
     expect(word()).toBe('사과');
     expect($('.word-card__picture').getAttribute('src')).toBe(cardPhotoUrl('apple'));
@@ -83,7 +92,7 @@ describe('createCardsGame', () => {
     $('.word-card__picture').dispatchEvent(new Event('error'));
 
     expect(word()).toBe('사과');
-    expect($('.word-card').classList).toContain('word-card--large-word');
+    expect($('.word-card__face').classList).toContain('word-card__face--large-word');
     expect($('.word-card__picture')).toBeNull();
     expect($('.word-card__english')).toBeNull();
   });
@@ -138,8 +147,8 @@ describe('createCardsGame', () => {
   });
 
   it('flips with the buttons, even when the finger stays down for long', () => {
-    const { game, $, word } = setup();
-    const next = $('.cards__next');
+    const { game, arrow, word } = setup();
+    const next = arrow('next');
 
     game.handlePointerDown({ id: 1, x: 900, y: 400, target: next });
     clock += 2000;
@@ -169,7 +178,7 @@ describe('createCardsGame', () => {
       const { game, feedback, $, word } = setup();
 
       swipeVertically(game, $('.word-card'), 250);
-      expect($('.word-card').classList).toContain('word-card--word-face');
+      expect($('.word-card__face').classList).toContain('word-card__face--word');
       expect(word()).toBe('사과');
       expect($('.word-card__english').textContent).toBe('apple');
       expect($('.word-card__english').lang).toBe('en');
@@ -191,14 +200,14 @@ describe('createCardsGame', () => {
     });
 
     it('stays on the word side while flipping, until turned back', () => {
-      const { game, $, word } = setup();
+      const { game, $, arrow, word } = setup();
       press(game, 'ArrowUp');
 
       press(game, 'ArrowRight');
 
       expect(word()).toBe('바나나');
       expect($('.word-card__english').textContent).toBe('banana');
-      expect($<HTMLButtonElement>('.cards__previous').disabled).toBe(false);
+      expect(arrow('previous').disabled).toBe(false);
     });
 
     it('does not flicker when the key is hit very fast', () => {
@@ -244,20 +253,20 @@ describe('createCardsGame', () => {
   });
 
   it('works for assistive technology that clicks without a pointer', () => {
-    const { $, word } = setup();
+    const { arrow, word } = setup();
     clock += FLIP_INTERVAL_MS;
 
-    $('.cards__next').click();
+    arrow('next').click();
 
     expect(word()).toBe('바나나');
   });
 
   it('does not act twice on the click that follows a real press', () => {
-    const { game, $, word } = setup();
-    drag(game, $('.cards__next'), 900, 900);
+    const { game, arrow, word } = setup();
+    drag(game, arrow('next'), 900, 900);
     clock += FLIP_INTERVAL_MS;
 
-    $('.cards__next').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    arrow('next').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 
     expect(word()).toBe('바나나');
   });
@@ -301,12 +310,12 @@ describe('createCardsGame', () => {
   });
 
   it('turns the back button off on the first card only', () => {
-    const { game, $ } = setup();
+    const { game, arrow } = setup();
 
-    expect($<HTMLButtonElement>('.cards__previous').disabled).toBe(true);
+    expect(arrow('previous').disabled).toBe(true);
     press(game, 'ArrowLeft');
     press(game, 'ArrowRight');
-    expect($<HTMLButtonElement>('.cards__previous').disabled).toBe(false);
+    expect(arrow('previous').disabled).toBe(false);
   });
 
   it('tells the styles how long the words are so long ones can shrink', () => {
@@ -334,6 +343,264 @@ describe('createCardsGame', () => {
     press(game, 'ArrowRight');
     expect(word()).toBe('사과');
     expect($('.cards__finish')).toBeNull();
+  });
+
+  it('shows number cards as a large digit, with the Korean name on the back', () => {
+    const { game, feedback, $, at } = setup('number');
+    expect($('.word-card__numeral').textContent).toBe('1');
+    expect($('.word-card__picture')).toBeNull();
+    expect($('.word-card__word')).toBeNull();
+    expect(feedback.card).toHaveBeenLastCalledWith('일');
+    expect(at('current').getAttribute('aria-label')).toBe('일, 다시 듣기');
+
+    press(game, 'ArrowUp');
+
+    expect($('.word-card__word').textContent).toBe('일');
+    expect($('.word-card__english')).toBeNull();
+    expect(at('current').getAttribute('aria-label')).toBe('일, 다시 듣기');
+  });
+
+  it('asks for no photo of a number card', () => {
+    const requested = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+
+    setup('number');
+
+    expect(requested).not.toHaveBeenCalled();
+    requested.mockRestore();
+  });
+
+  describe('cards on the table', () => {
+    const wordAt = (element: Element | null) =>
+      element?.querySelector('.word-card__word')?.textContent;
+    /** 아직 손을 떼지 않고 끄는 중 */
+    const hold = (game: Game, to: { x: number; y: number }) => {
+      clock += FLIP_INTERVAL_MS;
+      game.handlePointerDown({ id: 1, x: 500, y: 400, target: game.element });
+      game.handlePointerMove({ id: 1, ...to, target: game.element });
+    };
+    const letGo = (game: Game, to: { x: number; y: number }) =>
+      game.handlePointerUp({ id: 1, ...to, target: game.element });
+
+    it('has the next card lying underneath, out of reach', () => {
+      const { at } = setup();
+
+      expect(wordAt(at('next'))).toBe('바나나');
+      expect(at('next').hasAttribute('inert')).toBe(true);
+      expect(at('current').hasAttribute('inert')).toBe(false);
+      expect(at('previous')).toBeNull();
+    });
+
+    it('lays the finished cards down and keeps only the last two', () => {
+      const { game, at } = setup();
+      const first = at('current');
+
+      press(game, 'ArrowRight');
+      expect(at('previous')).toBe(first);
+      expect(first.dataset.leaving).toBe('previous');
+      expect(first.hasAttribute('inert')).toBe(true);
+
+      press(game, 'ArrowRight');
+      expect(at('older')).toBe(first);
+      expect(wordAt(at('previous'))).toBe('바나나');
+
+      press(game, 'ArrowRight');
+      press(game, 'ArrowRight');
+      expect(first.isConnected).toBe(false);
+      expect(game.element.querySelectorAll('.stage-card').length).toBeLessThanOrEqual(5);
+    });
+
+    it('puts the card back on the pile when going back', () => {
+      const { game, at, word } = setup();
+      press(game, 'ArrowRight');
+      const banana = at('current');
+
+      press(game, 'ArrowLeft');
+
+      expect(word()).toBe('사과');
+      expect(at('next')).toBe(banana);
+      expect(banana.dataset.leaving).toBe('next');
+    });
+
+    it('moves the card with the finger and shows the card below', () => {
+      const { game, at, word } = setup();
+
+      hold(game, { x: 420, y: 410 });
+
+      expect(at('current').classList).toContain('is-held');
+      expect(at('current').style.getPropertyValue('--drag-x')).toBe('-80px');
+      expect(at('current').style.getPropertyValue('--drag-y')).toBe('10px');
+      expect(at('next').classList).toContain('is-revealed');
+      expect(word()).toBe('사과');
+
+      letGo(game, { x: 380, y: 410 });
+      expect(word()).toBe('바나나');
+      expect(at('current').classList).not.toContain('is-revealed');
+    });
+
+    it('slides the card back when it was hardly moved', () => {
+      const { game, feedback, at, word } = setup();
+      hold(game, { x: 470, y: 400 });
+
+      letGo(game, { x: 470, y: 400 });
+
+      expect(word()).toBe('사과');
+      expect(at('current').classList).not.toContain('is-held');
+      expect(at('current').style.getPropertyValue('--drag-x')).toBe('');
+      expect(at('next').classList).not.toContain('is-revealed');
+      expect(feedback.card).toHaveBeenCalledTimes(1);
+    });
+
+    it('slides the card back when the finger is cancelled, but not for another finger', () => {
+      const { game, at } = setup();
+      hold(game, { x: 420, y: 400 });
+
+      game.suspend(2);
+      expect(at('current').classList).toContain('is-held');
+      game.suspend(1);
+      expect(at('current').classList).not.toContain('is-held');
+    });
+
+    it('moves only a little when there is no card on that side', () => {
+      const { game, at } = setup();
+
+      hold(game, { x: 600, y: 400 });
+
+      const moved = Number.parseFloat(at('current').style.getPropertyValue('--drag-x'));
+      expect(moved).toBeGreaterThan(0);
+      expect(moved).toBeLessThan(50);
+    });
+
+    it('follows one finger only and not before the card may be flipped', () => {
+      const { game, at } = setup();
+      game.handlePointerDown({ id: 1, x: 500, y: 400, target: game.element });
+      game.handlePointerMove({ id: 1, x: 400, y: 400, target: game.element });
+      expect(at('current').classList).not.toContain('is-held');
+
+      hold(game, { x: 420, y: 400 });
+      game.handlePointerDown({ id: 2, x: 700, y: 700, target: game.element });
+      game.handlePointerMove({ id: 2, x: 600, y: 700, target: game.element });
+      expect(at('current').style.getPropertyValue('--drag-x')).toBe('-80px');
+
+      game.handlePointerMove({ id: 9, x: 0, y: 0, target: game.element });
+      expect(at('current').style.getPropertyValue('--drag-x')).toBe('-80px');
+    });
+
+    it('turns the card with the finger, showing the other side while it turns', () => {
+      const { game, $, at, word } = setup();
+      const flipper = () => at('current').querySelector<HTMLElement>('.word-card__flipper');
+
+      hold(game, { x: 500, y: 340 });
+      const angle = Number.parseFloat(flipper()?.style.getPropertyValue('--turn') ?? '');
+      expect(angle).toBeGreaterThan(0);
+      expect(
+        at('current').querySelector('.word-card__face--back .word-card__english'),
+      ).not.toBeNull();
+      expect($('.word-card__picture')).not.toBeNull();
+
+      letGo(game, { x: 500, y: 300 });
+      expect(word()).toBe('사과');
+      expect($('.word-card__english').textContent).toBe('apple');
+      expect(
+        at('current').querySelector('.word-card__face--back .word-card__picture'),
+      ).not.toBeNull();
+
+      flipper()?.dispatchEvent(new Event('animationend'));
+      expect(at('current').querySelector('.word-card__face--back')).toBeNull();
+      expect(wordAt(at('next'))).toBe('바나나');
+      expect(at('next').querySelector('.word-card__english')).not.toBeNull();
+    });
+
+    it('turns the card back when it was hardly turned', () => {
+      const { game, $, at } = setup();
+      hold(game, { x: 500, y: 430 });
+      letGo(game, { x: 500, y: 430 });
+
+      expect($('.word-card__picture')).not.toBeNull();
+      at('current').querySelector('.word-card__flipper')?.dispatchEvent(new Event('animationend'));
+      expect(at('current').querySelector('.word-card__face--back')).toBeNull();
+    });
+
+    it('does not turn the finish screen, and has nothing waiting under it', () => {
+      const { game, $, at } = setup();
+      goToFinish(game, FOODS.length);
+      expect(at('next')).toBeNull();
+
+      hold(game, { x: 500, y: 300 });
+      letGo(game, { x: 500, y: 300 });
+
+      expect($('.cards__finish')).not.toBeNull();
+      expect(at('current').classList).not.toContain('is-held');
+    });
+
+    it('straightens a card that is turned by another finger while being dragged', () => {
+      const { game, at, $ } = setup();
+      hold(game, { x: 420, y: 400 });
+
+      press(game, 'ArrowUp');
+
+      expect($('.word-card__english')).not.toBeNull();
+      expect(at('current').classList).not.toContain('is-held');
+      expect(at('current').style.getPropertyValue('--drag-x')).toBe('');
+      expect(at('next').classList).not.toContain('is-revealed');
+    });
+
+    it('lets go of the finger that was dragging when the card is flipped another way', () => {
+      const { game, at, word } = setup();
+      hold(game, { x: 420, y: 400 });
+      press(game, 'ArrowRight');
+      expect(word()).toBe('바나나');
+
+      clock += FLIP_INTERVAL_MS;
+      game.handlePointerMove({ id: 1, x: 300, y: 400, target: game.element });
+      expect(at('current').classList).not.toContain('is-held');
+      letGo(game, { x: 300, y: 400 });
+      expect(word()).toBe('바나나');
+    });
+
+    it('fades in only cards that are new on the table', () => {
+      const { game, at } = setup();
+      const first = at('current');
+      expect(first.classList).toContain('is-new');
+      first.dispatchEvent(new Event('animationend'));
+      press(game, 'ArrowRight');
+      first.dispatchEvent(new Event('animationend'));
+      expect(first.dataset.leaving).toBeUndefined();
+
+      press(game, 'ArrowLeft');
+
+      expect(at('current')).toBe(first);
+      expect(first.classList).not.toContain('is-new');
+    });
+
+    it('keeps a card marked as moving while only its turn has ended', () => {
+      const { game, at } = setup();
+      const first = at('current');
+      press(game, 'ArrowRight');
+
+      first
+        .querySelector('.word-card__flipper')
+        ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+      expect(first.dataset.leaving).toBe('previous');
+    });
+
+    it('clears the old cards off the table after shuffling again', () => {
+      const { game } = setup();
+      goToFinish(game, FOODS.length);
+      press(game, 'ArrowRight');
+
+      expect(game.element.querySelectorAll('.stage-card:not(.is-retired)')).toHaveLength(2);
+    });
+
+    it('tells screen readers each new word', () => {
+      const { game } = setup();
+      const live = game.element.querySelector('[aria-live]');
+      expect(live?.textContent).toBe('사과');
+
+      press(game, 'ArrowRight');
+
+      expect(live?.textContent).toBe('바나나');
+    });
   });
 
   it('empties the screen when destroyed but leaves the shared sound to the app', () => {

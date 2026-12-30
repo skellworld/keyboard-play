@@ -1,28 +1,31 @@
 /** 낱말 카드 목록 (docs/04-word-cards-design.md 4장). */
 
-export type CardCategory = 'animal' | 'vehicle' | 'food';
+export type CardCategory = 'animal' | 'vehicle' | 'food' | 'number';
 export type CardChoice = CardCategory | 'all';
 
 export interface WordCard {
   /** 낱말이 아니라 이 이름으로 구분한다 (탈것 "배"와 과일 "배"가 겹치지 않게). */
   readonly id: string;
   readonly word: string;
-  /** 카드를 위아래로 밀면 낱말 아래에 나오는 영어 */
-  readonly english: string;
+  /** 카드를 위아래로 밀면 낱말 아래에 나오는 영어. 숫자 카드에는 없다. */
+  readonly english: string | null;
+  /** 숫자 카드의 앞면에 사진 대신 크게 쓰는 숫자. 사진 카드는 null. */
+  readonly numeral: string | null;
   readonly category: CardCategory;
 }
 
 export interface CategoryInfo {
   readonly id: CardCategory;
   readonly title: string;
-  /** 선택 화면 타일에 사진을 보여 줄 카드 */
-  readonly coverId: string;
+  /** 선택 화면 타일에 사진을 보여 줄 카드. 사진이 없는 분야는 null. */
+  readonly coverId: string | null;
 }
 
 export const CARD_CATEGORIES: readonly CategoryInfo[] = [
   { id: 'animal', title: '동물', coverId: 'dog' },
   { id: 'vehicle', title: '탈것', coverId: 'bus' },
   { id: 'food', title: '과일·채소', coverId: 'apple' },
+  { id: 'number', title: '숫자', coverId: null },
 ];
 
 /** 마지막 카드 다음 화면의 글 */
@@ -189,19 +192,39 @@ const FOODS: readonly CardRow[] = [
   ['ginger', '생강', 'ginger'],
 ];
 
+const NUMBERS: ReadonlyArray<readonly [id: string, numeral: string, word: string]> = [
+  ['one', '1', '일'],
+  ['two', '2', '이'],
+  ['three', '3', '삼'],
+  ['four', '4', '사'],
+  ['five', '5', '오'],
+  ['six', '6', '육'],
+  ['seven', '7', '칠'],
+  ['eight', '8', '팔'],
+  ['nine', '9', '구'],
+  ['ten', '10', '십'],
+];
+
 function toCards(category: CardCategory, rows: readonly CardRow[]): readonly WordCard[] {
-  return rows.map(([id, word, english]) => ({ id, word, english, category }));
+  return rows.map(([id, word, english]) => ({ id, word, english, category, numeral: null }));
 }
 
 export const WORD_CARDS: readonly WordCard[] = [
   ...toCards('animal', ANIMALS),
   ...toCards('vehicle', VEHICLES),
   ...toCards('food', FOODS),
+  ...NUMBERS.map(([id, numeral, word]): WordCard => ({
+    id,
+    word,
+    numeral,
+    english: null,
+    category: 'number',
+  })),
 ];
 
 /** 카드 화면이 Jua 글꼴로 그리는 모든 글자 (글꼴 미리 받기, 빠진 글자 검사용) */
 export const CARD_FONT_TEXT = [
-  ...WORD_CARDS.flatMap(({ word, english }) => [word, english]),
+  ...WORD_CARDS.flatMap(({ word, english, numeral }) => [word, english ?? '', numeral ?? '']),
   FINISH_TEXT,
 ].join('');
 

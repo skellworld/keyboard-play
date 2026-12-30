@@ -5,7 +5,11 @@ import { cardsIn, WORD_CARDS } from '../../src/games/cards/cardData';
 const FLIP_WAIT_MS = 750;
 const FOOD_COUNT = cardsIn('food').length;
 
-const word = (page: Page) => page.locator('.word-card__word');
+/** 맨 위에 놓인 지금 카드 (밑에 깔린 카드와 바닥에 놓인 카드는 빼고) */
+const CARD = '[data-place="current"]';
+const onCard = (page: Page, selector: string) =>
+  page.locator(`${CARD} .word-card__face--front ${selector}`);
+const word = (page: Page) => onCard(page, '.word-card__word');
 
 async function chooseFixedOrder(page: Page): Promise<void> {
   await page.getByRole('button', { name: '설정' }).click();
@@ -16,7 +20,7 @@ async function chooseFixedOrder(page: Page): Promise<void> {
 async function openCards(page: Page, category: string): Promise<void> {
   await page.getByRole('button', { name: '낱말 카드' }).click();
   await page.getByRole('button', { name: category }).click();
-  await expect(page.locator('.word-card')).toBeVisible();
+  await expect(page.locator(CARD)).toBeVisible();
   await page.waitForTimeout(FLIP_WAIT_MS);
 }
 
@@ -71,19 +75,21 @@ test('선택 화면과 카드에 사진이 뜨고, 카드에서는 정사각형�
   await expect(page.locator('.art-card__picture')).toHaveCSS('pointer-events', 'none');
 
   await page.getByRole('button', { name: '동물' }).click();
-  const picture = page.locator('.word-card__picture');
+  const picture = onCard(page, '.word-card__picture');
   await expect.poll(() => picture.evaluate(naturalWidth)).toBe(1080);
   await page.waitForTimeout(FLIP_WAIT_MS);
   await expect(picture).toHaveCSS('pointer-events', 'none');
-  expect(await picture.boundingBox()).toEqual(await page.locator('.word-card').boundingBox());
+  expect(await picture.boundingBox()).toEqual(await page.locator(CARD).boundingBox());
 });
 
 test('사진을 못 불러와도 낱말이 크게 나오고 놀이는 이어진다', async ({ page }) => {
   await page.route('**/cards/*.webp', (route) => route.abort());
   await openCards(page, '동물');
 
-  await expect(page.locator('.word-card--large-word .word-card__word')).toHaveText('강아지');
-  await expect(page.locator('.word-card__picture')).toHaveCount(0);
+  await expect(page.locator(`${CARD} .word-card__face--large-word .word-card__word`)).toHaveText(
+    '강아지',
+  );
+  await expect(onCard(page, '.word-card__picture')).toHaveCount(0);
   await page.keyboard.press('ArrowRight');
   await expect(word(page)).toHaveText('고양이');
 });
@@ -109,23 +115,23 @@ test('마지막 카드 다음에는 "다 봤어요!"가 나오고 다시 시작�
     await page.waitForTimeout(FLIP_WAIT_MS);
   }
 
-  await expect(page.locator('.cards__finish')).toContainText('다 봤어요!');
-  await page.locator('.cards__finish').click();
+  await expect(page.locator(`${CARD}.cards__finish`)).toContainText('다 봤어요!');
+  await page.locator(`${CARD}.cards__finish`).click();
   await expect(word(page)).toHaveText('사과');
 });
 
 test('큰 낱말 화면에서 모든 낱말과 영어가 카드 안에 들어간다', async ({ page }) => {
   await openCards(page, '동물');
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('.word-card__english')).toHaveText('dog');
+  await expect(onCard(page, '.word-card__english')).toHaveText('dog');
   await page.waitForTimeout(FLIP_WAIT_MS);
 
   // 한 장씩 넘기는 대신 같은 카드에 글자만 바꿔 넣어 너비를 잰다.
   const tooWide = await page.evaluate(async (cards) => {
     await document.fonts.ready;
-    const card = document.querySelector<HTMLElement>('.word-card');
-    const korean = document.querySelector<HTMLElement>('.word-card__word');
-    const english = document.querySelector<HTMLElement>('.word-card__english');
+    const card = document.querySelector<HTMLElement>('[data-place="current"]');
+    const korean = card?.querySelector<HTMLElement>('.word-card__word');
+    const english = card?.querySelector<HTMLElement>('.word-card__english');
     if (!card || !korean || !english) {
       return ['카드가 없음'];
     }
@@ -134,14 +140,78 @@ test('큰 낱말 화면에서 모든 낱말과 영어가 카드 안에 들어간
       .filter(({ word, english: text }) => {
         korean.textContent = word;
         korean.style.setProperty('--letters', String(word.length));
-        english.textContent = text;
-        english.style.setProperty('--letters', String(text.length));
+        english.textContent = text ?? '';
+        english.style.setProperty('--letters', String(text?.length ?? 1));
         return korean.offsetWidth > limit || english.offsetWidth > limit;
       })
       .map(({ word }) => word);
   }, WORD_CARDS);
 
   expect(tooWide).toEqual([]);
+});
+
+test('마우스로 끌면 카드가 따라오고, 놓으면 넘어가 바닥에 놓인다', async ({ page }) => {
+  await openCards(page, '동물');
+  const start = await centerOf(page, CARD);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x - 120, start.y, { steps: 4 });
+
+  const held = await centerOf(page, CARD);
+  expect(Math.abs(held.x - (start.x - 120))).toBeLessThan(3);
+  await expect(word(page)).toHaveText('강아지');
+
+  await page.mouse.up();
+  await expect(word(page)).toHaveText('고양이');
+  await expect(page.locator('[data-place="previous"] .word-card__word')).toHaveText('강아지');
+  await page.waitForTimeout(FLIP_WAIT_MS);
+  const laid = await centerOf(page, '[data-place="previous"]');
+  expect(Math.abs(laid.x - start.x)).toBeLessThan(80);
+});
+
+test('바닥에서 돌아오는 카드는 깜빡이지 않고 미끄러져 온다', async ({ page }) => {
+  await openCards(page, '동물');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(FLIP_WAIT_MS);
+  await page.keyboard.press('ArrowLeft');
+  await expect(word(page)).toHaveText('강아지');
+
+  const running = await page
+    .locator(CARD)
+    .evaluate((card) =>
+      card.getAnimations().map((motion) => (motion as CSSAnimation).animationName ?? '이동'),
+    );
+  expect(running).not.toContain('card-dealt');
+});
+
+test('조금만 끌었다 놓으면 제자리로 돌아온다', async ({ page }) => {
+  await openCards(page, '동물');
+  const start = await centerOf(page, CARD);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x - 30, start.y, { steps: 3 });
+  await page.mouse.up();
+
+  await expect.poll(() => centerOf(page, CARD)).toEqual(start);
+  await expect(word(page)).toHaveText('강아지');
+});
+
+test('숫자 카드는 앞에 큰 숫자, 뒤에 큰 한글이 나온다', async ({ page }) => {
+  await openCards(page, '숫자');
+  for (let count = 1; count < 10; count += 1) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(FLIP_WAIT_MS);
+  }
+  const card = await page.locator(CARD).boundingBox();
+  const numeral = onCard(page, '.word-card__numeral');
+  await expect(numeral).toHaveText('10');
+  const box = await numeral.boundingBox();
+  expect(box?.width).toBeLessThan((card?.width ?? 0) * 0.94);
+  expect(box?.height).toBeGreaterThan((card?.height ?? 0) * 0.5);
+
+  await page.keyboard.press('ArrowUp');
+  await expect(word(page)).toHaveText('십');
+  await expect(onCard(page, '.word-card__english')).toHaveCount(0);
 });
 
 test('분야 선택에서 놀이 선택으로 돌아갈 수 있다', async ({ page }) => {
@@ -157,7 +227,7 @@ test.describe('터치 화면', () => {
   test('위아래로 밀면 큰 낱말과 영어가 나오고, 다시 밀면 그림으로 돌아온다', async ({ page }) => {
     await openCards(page, '동물');
     const client = await page.context().newCDPSession(page);
-    const card = await centerOf(page, '.word-card');
+    const card = await centerOf(page, CARD);
     const swipe = async (fromY: number, toY: number) => {
       await touch(client, 'touchStart', [{ x: card.x, y: fromY }]);
       await touch(client, 'touchMove', [{ x: card.x + 3, y: (fromY + toY) / 2 }]);
@@ -166,20 +236,20 @@ test.describe('터치 화면', () => {
     };
 
     await swipe(card.y + 80, card.y - 80);
-    await expect(page.locator('.word-card__english')).toHaveText('dog');
+    await expect(onCard(page, '.word-card__english')).toHaveText('dog');
     await expect(word(page)).toHaveText('강아지');
-    await expect(page.locator('.word-card__picture')).toHaveCount(0);
+    await expect(onCard(page, '.word-card__picture')).toHaveCount(0);
 
     await page.waitForTimeout(FLIP_WAIT_MS);
     await swipe(card.y - 80, card.y + 80);
-    await expect(page.locator('.word-card__picture')).toBeVisible();
-    await expect(page.locator('.word-card__english')).toHaveCount(0);
+    await expect(onCard(page, '.word-card__picture')).toBeVisible();
+    await expect(onCard(page, '.word-card__english')).toHaveCount(0);
   });
 
   test('옆으로 밀어서 넘기고, 버튼을 오래 눌러도 넘어간다', async ({ page }) => {
     await openCards(page, '탈것');
     const client = await page.context().newCDPSession(page);
-    const card = await centerOf(page, '.word-card');
+    const card = await centerOf(page, CARD);
 
     await touch(client, 'touchStart', [{ x: card.x + 80, y: card.y }]);
     await touch(client, 'touchMove', [{ x: card.x, y: card.y + 4 }]);
@@ -213,11 +283,11 @@ for (const [name, width, height] of [
       await expect(word(page)).toHaveText('고양이');
       // 카드가 다 들어온 뒤에 잰다 (컴퓨터가 바쁘면 움직임이 늦게 끝난다).
       await page
-        .locator('.word-card')
+        .locator(CARD)
         .evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)));
 
       const boxes = await Promise.all(
-        ['.word-card', '.cards__previous', '.cards__next'].map((selector) =>
+        [CARD, '.cards__previous', '.cards__next'].map((selector) =>
           page.locator(selector).boundingBox(),
         ),
       );

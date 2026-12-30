@@ -99,15 +99,16 @@ input:focus-visible {
   width: min(100%, 760px);
 }
 
-/* 분야 셋: 좁은 화면에서는 위아래로 쌓는다 */
-.choice-screen__tiles--three {
-  grid-template-columns: repeat(3, 1fr);
-  width: min(100%, 900px);
+/* 분야 넷: 세로 화면에서는 두 개씩 두 줄로 */
+.choice-screen__tiles--four {
+  grid-template-columns: repeat(4, 1fr);
+  width: min(100%, 1120px);
 }
 
-@media (max-width: 599px) {
-  .choice-screen__tiles--three {
-    grid-template-columns: 1fr;
+@media (orientation: portrait) {
+  .choice-screen__tiles--four {
+    grid-template-columns: repeat(2, 1fr);
+    width: min(100%, 640px);
   }
 }
 
@@ -167,6 +168,15 @@ input:focus-visible {
 
 .picture-tile__art--food {
   background: var(--card-food);
+}
+
+.picture-tile__art--number {
+  background: var(--card-number);
+}
+
+.picture-tile__digits {
+  font-size: 1.9em;
+  letter-spacing: 0.06em;
 }
 
 .picture-tile__photo {
