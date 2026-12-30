@@ -24,11 +24,12 @@ function setup(
 ) {
   const settings = createLiveSettings(storage);
   const onPlay = vi.fn();
-  const menu = createParentMenu({ settings, getStatus: () => status, onPlay });
-  menu.refresh();
+  const onChooseGame = vi.fn();
+  const menu = createParentMenu({ settings, getStatus: () => status, onPlay, onChooseGame });
+  menu.refresh(true);
   const $ = <T extends HTMLElement>(selector: string) =>
     menu.element.querySelector<T>(selector) as T;
-  return { settings, onPlay, menu, $ };
+  return { settings, onPlay, onChooseGame, menu, $ };
 }
 
 function change(input: HTMLInputElement, type: 'change' | 'input' = 'change'): void {
@@ -55,6 +56,17 @@ describe('createParentMenu controls', () => {
     expect(settings.get().mode).toBe('number-latin');
   });
 
+  it('switches the word cards between shuffled and fixed order', () => {
+    const { settings, $ } = setup();
+    expect($<HTMLInputElement>('input[name="cardOrder"][value="shuffled"]').checked).toBe(true);
+    const fixed = $<HTMLInputElement>('input[name="cardOrder"][value="fixed"]');
+
+    fixed.checked = true;
+    change(fixed);
+
+    expect(settings.get().cardOrder).toBe('fixed');
+  });
+
   it('applies the volume while the slider moves', () => {
     const { settings, $ } = setup();
     const volume = $<HTMLInputElement>('input[name="volume"]');
@@ -79,7 +91,7 @@ describe('createParentMenu controls', () => {
     const { settings, menu, $ } = setup();
 
     settings.update({ letterCase: 'lower' });
-    menu.refresh();
+    menu.refresh(true);
 
     expect($<HTMLInputElement>('input[name="letterCase"][value="lower"]').checked).toBe(true);
   });
@@ -128,6 +140,29 @@ describe('createParentMenu status and actions', () => {
     expect(onPlay).toHaveBeenCalledTimes(1);
   });
 
+  it('goes to another game from the choose button', () => {
+    const { onChooseGame, onPlay, $ } = setup();
+
+    $<HTMLButtonElement>('.parent-menu__choose').click();
+
+    expect($('.parent-menu__choose').textContent).toBe('다른 놀이 고르기');
+    expect(onChooseGame).toHaveBeenCalledTimes(1);
+    expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('offers only choosing a game when nothing has been played yet', () => {
+    const { menu, $ } = setup();
+
+    menu.refresh(false);
+
+    expect($('.parent-menu__play').hidden).toBe(true);
+    expect($('.parent-menu__choose').textContent).toBe('놀이 고르기');
+  });
+
+  it('says that the reading voice is computer generated', () => {
+    expect(setup().menu.element.textContent).toContain('컴퓨터가 만든 음성');
+  });
+
   it('explains how to finish completely', () => {
     expect(setup().menu.element.textContent).toContain('탭을 닫');
   });
@@ -137,7 +172,7 @@ describe('createParentMenu status and actions', () => {
     document.body.append(menu.element);
     menu.element.hidden = false;
 
-    menu.refresh();
+    menu.refresh(true);
 
     expect(document.activeElement).toBe($('.parent-menu__title'));
     menu.element.remove();

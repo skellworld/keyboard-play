@@ -24,6 +24,8 @@ function fakeFeedback() {
   return {
     glyph: vi.fn(),
     burst: vi.fn(),
+    card: vi.fn(),
+    word: vi.fn(),
     unlock: vi.fn(),
     silence: vi.fn(),
     dispose: vi.fn(),
@@ -59,7 +61,7 @@ describe('mountApp flow', () => {
     frames.splice(0).forEach((callback) => callback(clock));
   };
   const start = async () => {
-    $<HTMLButtonElement>('.start-screen__start').click();
+    $<HTMLButtonElement>('[data-game="keyboard"]').click();
     await flush();
   };
   const reachConfirm = () => {
@@ -91,22 +93,29 @@ describe('mountApp flow', () => {
     root.remove();
   });
 
-  it('shows the start screen first and does not react to keys yet', () => {
-    expect(visible('.start-screen')).toBe(true);
+  it('shows the game choice first and does not react to keys yet', () => {
+    expect(visible('.home-screen')).toBe(true);
 
     key('keydown', 'KeyR');
 
     expect(root.querySelector('.sprite')).toBeNull();
   });
 
-  it('locks the screen and starts play from the start button', async () => {
+  it('locks the screen and starts play with one tap on the game tile', async () => {
     await start();
 
     expect(lockEnv.lock.enter).toHaveBeenCalledTimes(1);
-    expect(visible('.start-screen')).toBe(false);
+    expect(visible('.home-screen')).toBe(false);
     key('keydown', 'KeyR');
     expect($('.sprite__char').textContent).toBe('ㄱ');
     expect(feedback.glyph).toHaveBeenCalled();
+  });
+
+  it('asks for fullscreen right inside the tap, as browsers require', () => {
+    $<HTMLButtonElement>('[data-game="keyboard"]').click();
+
+    // 기다림(await) 없이 바로 확인한다: 나중에 요청하면 브라우저가 전체화면을 거부한다.
+    expect(lockEnv.lock.enter).toHaveBeenCalledTimes(1);
   });
 
   it('blocks browser key actions during play', async () => {
@@ -238,27 +247,183 @@ describe('mountApp flow', () => {
     expect(visible('.pause-overlay')).toBe(true);
   });
 
-  it('applies settings from the parent menu when play starts again', async () => {
-    $<HTMLButtonElement>('.start-screen__menu').click();
+  it('goes back to choosing a game after leaving play, unlocked', async () => {
+    await start();
+    reachConfirm();
+    clock += 600;
+    $<HTMLButtonElement>('.exit-confirm button').click();
+
+    $<HTMLButtonElement>('.parent-menu__choose').click();
+
+    expect(visible('.parent-menu')).toBe(false);
+    expect(visible('.home-screen')).toBe(true);
+    expect(document.activeElement).toBe($('.home-screen .choice-screen__title'));
+    expect(key('keydown', 'KeyR').defaultPrevented).toBe(false);
+    expect(root.querySelector('.sprite')).toBeNull();
+    await start();
+    expect(visible('.home-screen')).toBe(false);
+    expect(lockEnv.lock.enter).toHaveBeenCalledTimes(2);
+  });
+
+  it('plays the same game again from the parent menu', async () => {
+    await start();
+    reachConfirm();
+    clock += 600;
+    $<HTMLButtonElement>('.exit-confirm button').click();
+
+    $<HTMLButtonElement>('.parent-menu__play').click();
+    await flush();
+    key('keydown', 'KeyR');
+
+    expect($('.sprite__char').textContent).toBe('ㄱ');
+  });
+
+  it('applies settings from the parent menu when play starts', async () => {
+    $<HTMLButtonElement>('.home-screen__menu').click();
     const latin = $<HTMLInputElement>('input[name="mode"][value="number-latin"]');
     latin.checked = true;
     latin.dispatchEvent(new Event('change', { bubbles: true }));
 
-    $<HTMLButtonElement>('.parent-menu__play').click();
-    await flush();
+    $<HTMLButtonElement>('.parent-menu__choose').click();
+    await start();
     key('keydown', 'KeyR');
 
     expect($('.sprite__char').textContent).toBe('R');
   });
 
   it('silences speech as soon as reading aloud is turned off', () => {
-    $<HTMLButtonElement>('.start-screen__menu').click();
+    $<HTMLButtonElement>('.home-screen__menu').click();
     const speech = $<HTMLInputElement>('input[name="speechOn"]');
 
     speech.checked = false;
     speech.dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(feedback.silence).toHaveBeenCalled();
+  });
+
+  describe('word cards', () => {
+    const word = () => $('.word-card__word').textContent;
+    const pointer = (type: string, target: Element, x: number) =>
+      target.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 300, bubbles: true }));
+    const leaveToMenu = () => {
+      reachConfirm();
+      clock += 600;
+      $<HTMLButtonElement>('.exit-confirm button').click();
+    };
+    const startCards = async () => {
+      $<HTMLButtonElement>('[data-game="cards"]').click();
+      $<HTMLButtonElement>('[data-choice="vehicle"]').click();
+      await flush();
+    };
+
+    beforeEach(() => {
+      const fixed = $<HTMLInputElement>('input[name="cardOrder"][value="fixed"]');
+      fixed.checked = true;
+      fixed.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    it('asks for a category first, without locking the screen yet', () => {
+      $<HTMLButtonElement>('[data-game="cards"]').click();
+
+      expect(visible('.home-screen')).toBe(false);
+      expect(visible('.category-screen')).toBe(true);
+      expect(document.activeElement).toBe($('.category-screen .choice-screen__title'));
+      expect(lockEnv.lock.enter).not.toHaveBeenCalled();
+      expect(key('keydown', 'Tab').defaultPrevented).toBe(false);
+    });
+
+    it('asks for fullscreen right inside the tap on a category', () => {
+      $<HTMLButtonElement>('[data-game="cards"]').click();
+      $<HTMLButtonElement>('[data-choice="vehicle"]').click();
+
+      expect(lockEnv.lock.enter).toHaveBeenCalledTimes(1);
+    });
+
+    it('flips the cards with keys and swipes', async () => {
+      await startCards();
+      expect(visible('.category-screen')).toBe(false);
+      expect(word()).toBe('자동차');
+
+      clock += 700;
+      key('keydown', 'ArrowRight');
+      expect(word()).toBe('버스');
+
+      clock += 700;
+      pointer('pointerdown', $('.word-card'), 600);
+      pointer('pointerup', $('.word-card'), 400);
+      expect(word()).toBe('택시');
+      expect(feedback.card).toHaveBeenLastCalledWith('택시');
+    });
+
+    it('drops a swipe the system cancelled', async () => {
+      await startCards();
+      clock += 700;
+
+      pointer('pointerdown', $('.word-card'), 600);
+      pointer('pointercancel', $('.word-card'), 500);
+      pointer('pointerup', $('.word-card'), 400);
+
+      expect(word()).toBe('자동차');
+    });
+
+    it('keeps the card while paused and does not flip it', async () => {
+      await startCards();
+      clock += 700;
+      key('keydown', 'ArrowRight');
+      pointer('pointerdown', $('.word-card'), 600);
+
+      lockEnv.loseFullscreen();
+      clock += 700;
+      pointer('pointerup', $('.word-card'), 400);
+      key('keydown', 'ArrowRight');
+      $<HTMLButtonElement>('.pause-overlay').click();
+      await flush();
+
+      expect(word()).toBe('버스');
+    });
+
+    it('starts the same category over from the parent menu', async () => {
+      await startCards();
+      clock += 700;
+      key('keydown', 'ArrowRight');
+      leaveToMenu();
+
+      $<HTMLButtonElement>('.parent-menu__play').click();
+      await flush();
+
+      expect(word()).toBe('자동차');
+      expect(root.querySelectorAll('.cards')).toHaveLength(1);
+    });
+
+    it('switches to the other game, leaving nothing of the cards behind', async () => {
+      await startCards();
+      leaveToMenu();
+      $<HTMLButtonElement>('.parent-menu__choose').click();
+      expect(root.querySelector('.cards')).toBeNull();
+
+      await start();
+      key('keydown', 'KeyR');
+
+      expect($('.sprite__char').textContent).toBe('ㄱ');
+    });
+
+    it('goes back from the categories to the games', () => {
+      $<HTMLButtonElement>('[data-game="cards"]').click();
+
+      $<HTMLButtonElement>('.category-screen__back').click();
+
+      expect(visible('.home-screen')).toBe(true);
+      expect(visible('.category-screen')).toBe(false);
+    });
+
+    it('keeps the game out of reach of the keyboard while it is covered', async () => {
+      await startCards();
+      expect($('.game-slot').hasAttribute('inert')).toBe(false);
+
+      leaveToMenu();
+
+      expect($('.game-slot').hasAttribute('inert')).toBe(true);
+    });
   });
 
   it('forgets held keys when the window loses focus', async () => {

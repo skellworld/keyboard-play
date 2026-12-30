@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GlyphItem } from '../render/sprites';
+import type { GlyphItem } from '../games/keyboard/sprites';
 import { DEFAULT_SETTINGS, type Settings } from '../settings/settingsStore';
 import { createFeedback } from './feedback';
 
@@ -23,6 +23,33 @@ describe('createFeedback', () => {
 
     expect(sfx.play).toHaveBeenCalledWith('pop', 0.4);
     expect(speaker.speak).toHaveBeenCalledWith('알 기역', 0.4);
+  });
+
+  it('pops and reads the word when a new card appears', () => {
+    const { sfx, speaker, feedback } = setup({ volume: 0.4 });
+
+    feedback.card('토끼');
+
+    expect(sfx.play).toHaveBeenCalledWith('pop', 0.4);
+    expect(speaker.speak).toHaveBeenCalledWith('토끼', 0.4);
+  });
+
+  it('reads a word again without the pop', () => {
+    const { sfx, speaker, feedback } = setup({ volume: 0.4 });
+
+    feedback.word('토끼');
+
+    expect(sfx.play).not.toHaveBeenCalled();
+    expect(speaker.speak).toHaveBeenCalledWith('토끼', 0.4);
+  });
+
+  it('keeps quiet about words when reading aloud is off', () => {
+    const { speaker, feedback } = setup({ speechOn: false });
+
+    feedback.card('토끼');
+    feedback.word('토끼');
+
+    expect(speaker.speak).not.toHaveBeenCalled();
   });
 
   it('plays a sparkle for a burst without speaking', () => {

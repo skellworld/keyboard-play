@@ -1,7 +1,7 @@
 /**
  * 화면 상태 전환 (순수 함수).
  *
- *   start ──START──► playing ◄──RESUME── paused
+ *   home ───START──► playing ◄──RESUME── paused
  *                      │  ▲                ▲ │
  *        EXIT_HOLD_    │  │ TICK(시간 초과) │ │ EXIT_HOLD_COMPLETED
  *        COMPLETED     ▼  │                │ ▼
@@ -9,6 +9,10 @@
  *                      │ EXIT_CONFIRMED
  *                      ▼
  *                   parentMenu ──START──► playing
+ *
+ * home ──CHOOSE_CARDS──► category ──START──► playing (category ──CHOOSE_GAME──► home)
+ * home ──OPEN_MENU──► parentMenu ──CHOOSE_GAME──► home
+ * home에서 연 부모 메뉴(canReplay: false)에서는 START를 받지 않는다: 놀이를 먼저 골라야 한다.
  *
  * playing 중 FULLSCREEN_LOST → paused (나가기 확인 중이면 돌아갈 곳을 paused로 바꿈)
  */
@@ -18,7 +22,9 @@ export const CONFIRM_EXIT_MS = 5000;
 export type ResumableScreen = 'playing' | 'paused';
 
 export type AppState =
-  | { readonly screen: 'start' }
+  | { readonly screen: 'home' }
+  /** 낱말 카드의 분야 선택 */
+  | { readonly screen: 'category' }
   | { readonly screen: 'playing' }
   | { readonly screen: 'paused' }
   | {
@@ -26,11 +32,17 @@ export type AppState =
       readonly deadline: number;
       readonly returnTo: ResumableScreen;
     }
-  | { readonly screen: 'parentMenu' };
+  | {
+      readonly screen: 'parentMenu';
+      /** 놀이에서 바로 나와 "다시 놀기"를 할 수 있는지 (home에서 열었으면 false) */
+      readonly canReplay: boolean;
+    };
 
 export type AppEvent =
   | { readonly type: 'START' }
   | { readonly type: 'OPEN_MENU' }
+  | { readonly type: 'CHOOSE_GAME' }
+  | { readonly type: 'CHOOSE_CARDS' }
   | { readonly type: 'FULLSCREEN_LOST' }
   | { readonly type: 'RESUME' }
   | { readonly type: 'EXIT_HOLD_COMPLETED'; readonly now: number }
@@ -40,16 +52,23 @@ export type AppEvent =
 
 const PLAYING: AppState = Object.freeze({ screen: 'playing' });
 const PAUSED: AppState = Object.freeze({ screen: 'paused' });
-const PARENT_MENU: AppState = Object.freeze({ screen: 'parentMenu' });
+const HOME: AppState = Object.freeze({ screen: 'home' });
+const CATEGORY: AppState = Object.freeze({ screen: 'category' });
+const MENU_FROM_HOME: AppState = Object.freeze({ screen: 'parentMenu', canReplay: false });
+const MENU_AFTER_PLAY: AppState = Object.freeze({ screen: 'parentMenu', canReplay: true });
 
-export const INITIAL_APP_STATE: AppState = Object.freeze({ screen: 'start' });
+export const INITIAL_APP_STATE: AppState = HOME;
 
 export function reduceApp(state: AppState, event: AppEvent): AppState {
   switch (event.type) {
     case 'START':
-      return state.screen === 'start' || state.screen === 'parentMenu' ? PLAYING : state;
+      return canStart(state) ? PLAYING : state;
     case 'OPEN_MENU':
-      return state.screen === 'start' ? PARENT_MENU : state;
+      return state.screen === 'home' ? MENU_FROM_HOME : state;
+    case 'CHOOSE_GAME':
+      return state.screen === 'parentMenu' || state.screen === 'category' ? HOME : state;
+    case 'CHOOSE_CARDS':
+      return state.screen === 'home' ? CATEGORY : state;
     case 'RESUME':
       return state.screen === 'paused' ? PLAYING : state;
     case 'FULLSCREEN_LOST':
@@ -63,7 +82,7 @@ export function reduceApp(state: AppState, event: AppEvent): AppState {
         return state;
       }
       // TICK보다 늦게 처리된 확인도 시간 제한을 지킨다 (화면이 느려도 5초 규칙 유지).
-      return event.now < state.deadline ? PARENT_MENU : screenFor(state.returnTo);
+      return event.now < state.deadline ? MENU_AFTER_PLAY : screenFor(state.returnTo);
     case 'TICK':
       return state.screen === 'confirmExit' && event.now >= state.deadline
         ? screenFor(state.returnTo)
@@ -71,6 +90,14 @@ export function reduceApp(state: AppState, event: AppEvent): AppState {
     default:
       return state;
   }
+}
+
+function canStart(state: AppState): boolean {
+  return (
+    state.screen === 'home' ||
+    state.screen === 'category' ||
+    (state.screen === 'parentMenu' && state.canReplay)
+  );
 }
 
 function onFullscreenLost(state: AppState): AppState {

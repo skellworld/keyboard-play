@@ -16,6 +16,7 @@ const CUSTOM: Settings = {
   volume: 0.3,
   speechOn: false,
   touchOn: false,
+  cardOrder: 'fixed',
 };
 
 function storageWith(value: string | null): Pick<Storage, 'getItem'> {
@@ -31,6 +32,7 @@ describe('DEFAULT_SETTINGS', () => {
       volume: 0.7,
       speechOn: true,
       touchOn: true,
+      cardOrder: 'shuffled',
     });
   });
 });
@@ -42,6 +44,13 @@ describe('parseSettings', () => {
 
   it('keeps every valid field', () => {
     expect(parseSettings({ ...CUSTOM })).toEqual(CUSTOM);
+  });
+
+  it('reads settings saved before the word cards existed', () => {
+    const older = { ...CUSTOM, cardOrder: undefined };
+
+    expect(parseSettings(older)).toEqual({ ...CUSTOM, cardOrder: 'shuffled' });
+    expect(parseSettings({ ...CUSTOM, cardOrder: 'random' }).cardOrder).toBe('shuffled');
   });
 
   it('replaces only the invalid fields with defaults', () => {

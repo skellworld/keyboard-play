@@ -19,9 +19,9 @@ export default defineConfig({
       injectRegister: 'script',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon-180.png'],
       manifest: {
-        name: '키보드 놀이',
-        short_name: '키보드 놀이',
-        description: '키를 누르면 숫자·영문·한글 자모가 귀엽게 나타나는 아이용 키보드 놀이',
+        name: '아이 놀이방',
+        short_name: '아이 놀이방',
+        description: '키보드 놀이와 낱말 카드를 골라 노는 아이용 놀이방',
         lang: 'ko',
         dir: 'ltr',
         start_url: '.',
@@ -42,14 +42,16 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // 앱 전체(글꼴 14개, MeloTTS 음성 64개 포함)를 처음 열 때 저장해 두고 오프라인에서 쓴다.
-        globPatterns: ['**/*.{js,css,html,woff2,svg,png,ogg}'],
+        // 앱 전체(글꼴, 음성, 낱말 카드 사진 포함)를 처음 열 때 저장해 두고 오프라인에서 쓴다.
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png,ogg,webp}'],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
   test: {
     environment: 'jsdom',
+    // 글꼴 검사(cardData.test.ts)가 fonts.css의 실제 내용을 읽을 수 있게 한다.
+    css: true,
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',

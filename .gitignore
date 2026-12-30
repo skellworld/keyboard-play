@@ -10,7 +10,8 @@ test-results/
 # 스파이크 측정 원본: 기기 정보(userAgent 등)가 들어 있어 커밋하지 않는다.
 spike/results/
 
-# MeloTTS 음성 생성용 Python 환경 (PC에서만 쓰는 도구, 용량 큼)
+# 음성 생성용 Python 환경과 모델 (PC에서만 쓰는 도구, 용량 큼). .supertonic/ 외에는 전에 쓰던 MeloTTS용.
+tools/tts/.supertonic/
 tools/tts/.venv/
 tools/tts/.uv-tool/
 tools/tts/.uv-cache/

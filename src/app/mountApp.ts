@@ -2,23 +2,27 @@ import { createFeedback, type Feedback } from '../audio/feedback';
 import { createSfx } from '../audio/sfx';
 import { createSpeaker } from '../audio/speech';
 import { createClipPlayer, createClipSpeaker } from '../audio/voiceClips';
+import type { CardChoice } from '../games/cards/cardData';
+import { createCardsGame } from '../games/cards/cardsGame';
+import type { Game, GameContext, GamePointer } from '../games/game';
+import { createKeyboardGame } from '../games/keyboard/keyboardGame';
 import type { KeyTransition } from '../input/holdDetector';
 import { armHistoryTrap, installGuards } from '../lock/guards';
 import { createScreenLock, type LockStatus, type ScreenLock } from '../lock/screenLock';
-import { createStage } from '../render/stage';
 import { createLiveSettings } from '../settings/liveSettings';
 import { getSafeStorage, type Settings } from '../settings/settingsStore';
+import { createCategoryScreen } from '../ui/categoryScreen';
+import { el } from '../ui/dom';
 import { createExitConfirm } from '../ui/exitConfirm';
 import { createExitCornerMarker, createParentHint } from '../ui/hint';
+import { createHomeScreen, detectPlatform, type Platform } from '../ui/homeScreen';
 import { createHoldRing } from '../ui/holdRing';
 import { createParentMenu } from '../ui/parentMenu';
 import { createPauseOverlay } from '../ui/pauseOverlay';
-import { createStartScreen, detectPlatform, type Platform } from '../ui/startScreen';
 import { INITIAL_APP_STATE, reduceApp, type AppEvent, type AppState } from './appState';
 import { createExitWatcher } from './exitWatcher';
-import { createPlayController } from './playController';
 
-const APP_TITLE = '키보드 놀이';
+const APP_TITLE = '아이 놀이방';
 /** 잠금이 걸려 있고 나가기 판정이 돌아가는 화면 */
 const LOCKED_SCREENS: ReadonlySet<AppState['screen']> = new Set([
   'playing',
@@ -50,7 +54,7 @@ function createTitle(): HTMLElement {
   return title;
 }
 
-/** 효과음 + MeloTTS 음성 파일(없으면 기기 내장 음성으로 대신) */
+/** 효과음 + 미리 만든 음성 파일(없으면 기기 내장 음성으로 대신) */
 function createDefaultFeedback(getSettings: () => Settings): Feedback {
   const clips = createClipPlayer({ baseUrl: `${import.meta.env.BASE_URL}voice/` });
   return createFeedback(createSfx(), createClipSpeaker(clips, createSpeaker()), getSettings);
@@ -77,6 +81,10 @@ function pointOf(event: PointerEvent) {
   return { x: event.clientX, y: event.clientY };
 }
 
+function gamePointerOf(event: PointerEvent): GamePointer {
+  return { ...pointOf(event), id: pointerIdOf(event), target: event.target };
+}
+
 /**
  * 앱 전체를 root에 그리고 화면 전환·잠금·나가기·입력을 연결한다. 반환된 함수를 부르면 정리한다.
  * 키 처리 순서(02-plan 통합 규칙 1): 나가기 판정에 먼저 → 확인 화면의 Enter → 놀이 입력.
@@ -91,18 +99,22 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
   );
   const feedback = options.feedback ?? createDefaultFeedback(settings.get);
   const screenLock = options.screenLock ?? createScreenLock();
-  const stage = createStage({ random, viewport: windowViewport });
-  const controller = createPlayController({
-    stage,
+  const gameContext: GameContext = {
     feedback,
     getSettings: settings.get,
     now,
+    random,
     viewport: windowViewport,
-  });
+  };
+  const gameSlot = el('div', 'game-slot');
   const watcher = createExitWatcher(windowViewport);
   const ring = createHoldRing();
 
   let state: AppState = INITIAL_APP_STATE;
+  /** 지금 놀이. 놀이를 고르기 전에는 없다. */
+  let game: Game | null = null;
+  /** 고른 놀이를 만드는 방법 ("다시 놀기"는 같은 놀이를 처음부터 새로 시작한다) */
+  let createGame = (): Game => createKeyboardGame(gameContext);
   let lastLock: LockStatus = screenLock.status();
   let frameId: number | null = null;
   /** 지금 화면이 나타난 시각 (확인·일시정지 화면의 입력 유예 계산용) */
@@ -116,10 +128,21 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
       dispatch({ type: 'EXIT_CONFIRMED', now: now() });
     }
   });
-  const startScreen = createStartScreen({
+  const home = createHomeScreen({
     platform: options.platform ?? detectPlatform(navigator.userAgent),
-    onStart: () => beginPlay({ type: 'START' }),
+    onPlayKeyboard: () => {
+      createGame = () => createKeyboardGame(gameContext);
+      beginPlay({ type: 'START' });
+    },
+    onChooseCards: () => dispatch({ type: 'CHOOSE_CARDS' }),
     onOpenMenu: () => dispatch({ type: 'OPEN_MENU' }),
+  });
+  const category = createCategoryScreen({
+    onChoose: (choice: CardChoice) => {
+      createGame = () => createCardsGame(gameContext, choice);
+      beginPlay({ type: 'START' });
+    },
+    onBack: () => dispatch({ type: 'CHOOSE_GAME' }),
   });
   const pauseOverlay = createPauseOverlay(() => {
     if (settled()) {
@@ -130,15 +153,17 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     settings,
     getStatus: () => ({ lock: lastLock, voice: feedback.hasVoice() ? 'available' : 'missing' }),
     onPlay: () => beginPlay({ type: 'START' }),
+    onChooseGame: () => dispatch({ type: 'CHOOSE_GAME' }),
   });
 
   root.replaceChildren(
     createTitle(),
     createParentHint(),
-    stage.element,
+    gameSlot,
     createExitCornerMarker(),
     ring.element,
-    startScreen,
+    home.element,
+    category.element,
     pauseOverlay,
     confirm.element,
     menu.element,
@@ -176,7 +201,20 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     scheduleFrame();
   }
 
+  function replaceGame(next: Game | null): void {
+    game?.destroy();
+    game = next;
+    gameSlot.replaceChildren(...(next ? [next.element] : []));
+  }
+
   function onTransition(previous: AppState, next: AppState): void {
+    if (previous.screen === 'playing') {
+      game?.suspend();
+    }
+    // 일시정지·나가기 확인에서 돌아올 때는 하던 놀이를 이어 간다.
+    if (next.screen === 'playing' && !LOCKED_SCREENS.has(previous.screen)) {
+      replaceGame(createGame());
+    }
     if (next.screen === 'confirmExit' && previous.screen !== 'confirmExit') {
       enterMayConfirm = watcher.chordHeld();
       watcher.markFired();
@@ -187,12 +225,22 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
         watcher.reset();
         void screenLock.exit().catch(() => undefined);
       }
-      menu.refresh();
+      menu.refresh(next.canReplay);
+    }
+    if (next.screen === 'home') {
+      replaceGame(null);
+      home.focus();
+    }
+    if (next.screen === 'category') {
+      category.focus();
     }
   }
 
   function render(): void {
-    startScreen.hidden = state.screen !== 'start';
+    home.element.hidden = state.screen !== 'home';
+    category.element.hidden = state.screen !== 'category';
+    // 다른 화면에 가려진 놀이의 버튼으로 Tab 초점이 가지 않게 한다.
+    gameSlot.toggleAttribute('inert', state.screen !== 'playing');
     pauseOverlay.hidden = state.screen !== 'paused';
     menu.element.hidden = state.screen !== 'parentMenu';
     if (state.screen !== 'confirmExit') {
@@ -247,7 +295,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     }
     if (state.screen === 'playing') {
       feedback.unlock();
-      controller.handleKeyDown(event);
+      game?.handleKeyDown(event);
     }
   };
   const onKeyUp = (event: KeyboardEvent): void => {
@@ -263,13 +311,26 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     scheduleFrame();
   };
   const onPointerEnd = (event: PointerEvent): void => watcher.pointerUp(pointerIdOf(event));
-  const onStagePointerDown = (event: PointerEvent): void => {
+  const onPointerUp = (event: PointerEvent): void => {
+    onPointerEnd(event);
     if (state.screen === 'playing') {
-      feedback.unlock();
-      controller.handlePointerDown(pointOf(event));
+      game?.handlePointerUp(gamePointerOf(event));
     }
   };
-  const onBlur = (): void => watcher.reset();
+  const onPointerCancel = (event: PointerEvent): void => {
+    onPointerEnd(event);
+    game?.suspend(pointerIdOf(event));
+  };
+  const onGamePointerDown = (event: PointerEvent): void => {
+    if (state.screen === 'playing') {
+      feedback.unlock();
+      game?.handlePointerDown(gamePointerOf(event));
+    }
+  };
+  const onBlur = (): void => {
+    watcher.reset();
+    game?.suspend();
+  };
   const onVisibilityChange = (): void => {
     if (document.visibilityState === 'hidden') {
       watcher.reset();
@@ -282,8 +343,8 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     ['keyup', onKeyUp as EventListener, false],
     ['pointerdown', onWindowPointerDown as EventListener, true],
     ['pointermove', onPointerMove as EventListener, false],
-    ['pointerup', onPointerEnd as EventListener, false],
-    ['pointercancel', onPointerEnd as EventListener, false],
+    ['pointerup', onPointerUp as EventListener, false],
+    ['pointercancel', onPointerCancel as EventListener, false],
     ['lostpointercapture', onPointerEnd as EventListener, false],
     ['blur', onBlur, false],
   ];
@@ -291,7 +352,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     window.addEventListener(type, listener, { capture }),
   );
   document.addEventListener('visibilitychange', onVisibilityChange);
-  stage.element.addEventListener('pointerdown', onStagePointerDown);
+  gameSlot.addEventListener('pointerdown', onGamePointerDown);
   const removeGuards = installGuards(window, () => LOCKED_SCREENS.has(state.screen));
   const stopLostListener = screenLock.onFullscreenLost(() => {
     watcher.reset();
@@ -310,7 +371,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
       window.removeEventListener(type, listener, { capture }),
     );
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    stage.element.removeEventListener('pointerdown', onStagePointerDown);
+    gameSlot.removeEventListener('pointerdown', onGamePointerDown);
     if (frameId !== null) {
       cancelFrame(frameId);
       frameId = null;
@@ -318,7 +379,7 @@ export function mountApp(root: HTMLElement, options: MountOptions = {}): () => v
     removeGuards();
     stopLostListener();
     stopSettingsListener();
-    stage.destroy();
+    replaceGame(null);
     feedback.dispose();
     screenLock.dispose();
   };

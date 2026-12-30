@@ -1,13 +1,13 @@
-"""MeloTTS(한국어 KR 목소리)로 글자 이름 음성 파일을 만든다.
+"""Supertonic 3(여성 2번, F2)로 글자 이름과 낱말 음성 파일을 만든다.
 
-입력: tools/tts/texts.json   (npm run voice:texts 로 앱의 글자 표에서 만든다)
+입력: tools/tts/texts.json   (npm run voice:texts 로 앱의 글자 표와 낱말 목록에서 만든다)
 출력: public/voice/<file>.ogg (Opus, 24kHz 모노, 앞뒤 무음 제거, 음량 맞춤)
 
 실행 (tools/tts 폴더에서):
-  .venv\\Scripts\\python.exe generate_voice.py                 # 없는 파일만 만든다
-  .venv\\Scripts\\python.exe generate_voice.py --force         # 모두 다시 만든다
-  .venv\\Scripts\\python.exe generate_voice.py --limit 5       # 앞의 5개만 (시험용)
-  .venv\\Scripts\\python.exe generate_voice.py --only 기역 아  # 지정한 문장만
+  .supertonic\\venv\\Scripts\\python.exe generate_voice.py                 # 없는 파일만 만든다
+  .supertonic\\venv\\Scripts\\python.exe generate_voice.py --force         # 모두 다시 만든다
+  .supertonic\\venv\\Scripts\\python.exe generate_voice.py --limit 5 --out out\\test  # 앞의 5개만 다른 폴더에 (시험용)
+  .supertonic\\venv\\Scripts\\python.exe generate_voice.py --only 기역 아 --force      # 지정한 문장만 다시
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Callable
 
 import librosa
 import numpy as np
@@ -26,20 +27,27 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 DEFAULT_TEXTS = HERE / "texts.json"
 DEFAULT_OUT = ROOT / "public" / "voice"
+ENGINE_CODE = HERE / ".supertonic" / "src" / "py"
+MODEL = HERE / ".supertonic" / "model"
+
+LANGUAGE = "ko"
+VOICE = "F2"
+STEPS = 10  # 소리를 다듬는 횟수, 많을수록 깨끗하고 느리다
+SEED = 7  # 다시 만들어도 같은 소리가 나오게 고정한다
 
 TARGET_RATE = 24_000  # Opus가 지원하는 샘플레이트, 말소리에 충분하고 파일이 작다
-DEFAULT_SPEED = 0.85  # 아이에게 또박또박 들리도록 조금 느리게
+DEFAULT_SPEED = 0.9  # 아이에게 또박또박 들리도록 조금 느리게
 PEAK_DBFS = -3.0  # 모든 파일의 최대 음량을 같게 맞춘다
 TRIM_TOP_DB = 35  # 앞뒤 무음으로 볼 기준
 PAD_SECONDS = 0.04  # 잘린 소리 앞뒤에 남길 아주 짧은 여유
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="MeloTTS로 글자 이름 음성 파일 만들기")
+    parser = argparse.ArgumentParser(description="Supertonic 3로 음성 파일 만들기")
     parser.add_argument("--texts", type=Path, default=DEFAULT_TEXTS)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--speed", type=float, default=DEFAULT_SPEED)
-    parser.add_argument("--device", default="cpu", help="cpu 또는 cuda")
+    parser.add_argument("--voice", default=VOICE, help="F1~F5(여성), M1~M5(남성)")
     parser.add_argument("--force", action="store_true", help="이미 있는 파일도 다시 만든다")
     parser.add_argument("--only", nargs="*", default=None, help="이 문장들만 만든다")
     parser.add_argument("--limit", type=int, default=None, help="앞에서부터 이 개수만 만든다")
@@ -87,6 +95,22 @@ def polish(audio: np.ndarray, rate: int) -> np.ndarray:
     return (padded * gain).astype(np.float32)
 
 
+def load_voice(voice: str, speed: float) -> tuple[Callable[[str], np.ndarray], int]:
+    """문장을 받아 소리를 돌려주는 함수와 그 샘플레이트."""
+    sys.path.insert(0, str(ENGINE_CODE))
+    from helper import load_text_to_speech, load_voice_style  # 무거운 모듈이라 인자 확인 뒤에 불러온다
+
+    engine = load_text_to_speech(str(MODEL / "onnx"))
+    style = load_voice_style([str(MODEL / "voice_styles" / f"{voice}.json")])
+
+    def speak(text: str) -> np.ndarray:
+        np.random.seed(SEED)
+        audio, seconds = engine(text, LANGUAGE, style, STEPS, speed)
+        return audio[0, : int(engine.sample_rate * seconds[0].item())]
+
+    return speak, engine.sample_rate
+
+
 def main() -> int:
     args = parse_args()
     items = load_items(args.texts, args.only, args.limit)
@@ -95,11 +119,7 @@ def main() -> int:
         return 1
     args.out.mkdir(parents=True, exist_ok=True)
 
-    from melo.api import TTS  # 무거운 모듈이라 인자 확인 뒤에 불러온다
-
-    model = TTS(language="KR", device=args.device)
-    speaker = model.hps.data.spk2id["KR"]
-    rate = model.hps.data.sampling_rate
+    speak, rate = load_voice(args.voice, args.speed)
 
     made = 0
     failed: list[str] = []
@@ -108,8 +128,7 @@ def main() -> int:
         if target.exists() and not args.force:
             continue
         try:
-            audio = model.tts_to_file(item["text"], speaker, None, speed=args.speed, quiet=True)
-            clip = polish(np.asarray(audio, dtype=np.float32), rate)
+            clip = polish(speak(item["text"]), rate)
             write_atomically(target, clip)
         except Exception as error:  # 한 문장이 실패해도 나머지는 계속 만든다
             failed.append(item["text"])

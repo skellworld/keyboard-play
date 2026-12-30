@@ -115,6 +115,9 @@ kids-keyboard/
 7. **`localStorage`는 `getSafeStorage()`로만 접근.**
 
 #### 음성: MeloTTS 음성 파일로 교체 (2026-11-21, 사용자 요청)
+
+> 2026-12-30: 목소리를 Supertonic 3(여성 2번)로 바꿨다. 지금 방법은 [tools/tts/README.md](../tools/tts/README.md).
+
 - MeloTTS(MIT, KR)는 PC 전용 Python 엔진 → **고정된 64개 문장을 미리 만들어** `public/voice/*.ogg`(Opus 24kHz, 약 300KB)로 앱에 포함, 오프라인 저장
 - 목록은 `glyphs.ts`가 단일 출처: `npm run voice:texts` → `tools/tts/texts.json` → `tools/tts/generate_voice.py`
 - 재생: `voiceClips.ts` (Web Audio, 최신 것만 재생, 파일 실패 시 기기 음성으로 대신). 환경 만드는 법과 Windows 문제 해결은 [tools/tts/README.md](../tools/tts/README.md)

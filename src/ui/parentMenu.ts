@@ -1,4 +1,5 @@
-import type { DisplayMode, LetterCase } from '../input/keymap';
+import type { CardOrder } from '../games/cards/deck';
+import type { DisplayMode, LetterCase } from '../games/keyboard/keymap';
 import type { FeatureState, LockStatus } from '../lock/screenLock';
 import type { LiveSettings } from '../settings/liveSettings';
 import type { Settings } from '../settings/settingsStore';
@@ -16,12 +17,16 @@ export interface ParentMenuOptions {
   readonly settings: LiveSettings;
   readonly getStatus: () => MenuStatus;
   readonly onPlay: () => void;
+  readonly onChooseGame: () => void;
 }
 
 export interface ParentMenu {
   readonly element: HTMLElement;
-  /** 현재 설정·상태로 화면을 다시 맞춘다 (메뉴를 열 때 부른다). */
-  refresh(): void;
+  /**
+   * 현재 설정·상태로 화면을 다시 맞춘다 (메뉴를 열 때 부른다).
+   * canReplay: 놀이에서 바로 나왔으면 "다시 놀기"도 보여 준다.
+   */
+  refresh(canReplay: boolean): void;
 }
 
 type ToggleName = 'soundOn' | 'speechOn' | 'touchOn';
@@ -35,10 +40,14 @@ const CASE_OPTIONS: ReadonlyArray<readonly [LetterCase, string]> = [
   ['upper', '대문자 ABC'],
   ['lower', '소문자 abc'],
 ];
+const CARD_ORDER_OPTIONS: ReadonlyArray<readonly [CardOrder, string]> = [
+  ['shuffled', '섞어서'],
+  ['fixed', '정해진 순서'],
+];
 const TOGGLES: ReadonlyArray<readonly [ToggleName, string]> = [
   ['soundOn', '효과음'],
-  ['speechOn', '글자 이름 읽어주기'],
-  ['touchOn', '화면 터치 반응'],
+  ['speechOn', '소리 내어 읽어주기'],
+  ['touchOn', '키보드 놀이 터치 반응'],
 ];
 const FEATURE_TEXT: Readonly<Record<FeatureState, string>> = {
   on: '켜짐',
@@ -52,6 +61,8 @@ const VOICE_TEXT: Readonly<Record<VoiceState, string>> = {
 };
 const FINISH_GUIDE =
   '완전히 끝내려면 브라우저 탭을 닫으세요. 안드로이드에서 앱 고정을 켰다면 뒤로 + 최근 앱 버튼을 함께 길게 눌러 해제하세요.';
+/** Supertonic 3 사용 조건: 기계가 만든 소리라고 밝혀야 한다 (tools/tts/README.md). */
+const VOICE_NOTICE = '글자와 낱말을 읽는 목소리는 컴퓨터가 만든 음성이에요 (Supertonic 3).';
 
 function radioGroup(
   name: string,
@@ -100,6 +111,8 @@ function patchFrom(input: HTMLInputElement): Partial<Settings> | null {
       return input.checked ? { mode: input.value as DisplayMode } : null;
     case 'letterCase':
       return input.checked ? { letterCase: input.value as LetterCase } : null;
+    case 'cardOrder':
+      return input.checked ? { cardOrder: input.value as CardOrder } : null;
     case 'volume':
       return { volume: Number(input.value) / 100 };
     case 'soundOn':
@@ -122,8 +135,9 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
   TOGGLES.forEach(([name, label]) => toggles.append(toggle(name, label)));
   toggles.append(volumeSlider());
   form.append(
-    radioGroup('mode', '보여 줄 글자', MODE_OPTIONS),
-    radioGroup('letterCase', '영어 글자', CASE_OPTIONS),
+    radioGroup('mode', '키보드 놀이: 보여 줄 글자', MODE_OPTIONS),
+    radioGroup('letterCase', '키보드 놀이: 영어 글자', CASE_OPTIONS),
+    radioGroup('cardOrder', '낱말 카드: 나오는 순서', CARD_ORDER_OPTIONS),
     toggles,
   );
 
@@ -136,6 +150,9 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
 
   const status = el('dl', 'parent-menu__status');
   const play = button('parent-menu__play', '다시 놀기', options.onPlay);
+  const choose = button('parent-menu__choose', '놀이 고르기', options.onChooseGame);
+  const actions = el('div', 'parent-menu__actions');
+  actions.append(play, choose);
   // 메뉴를 열 때 키보드·화면 읽기 사용자가 여기서 시작하도록 제목에 초점을 둔다.
   const title = el('h2', 'parent-menu__title', '부모 메뉴');
   title.tabIndex = -1;
@@ -146,8 +163,9 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
     saveWarning,
     el('h3', 'parent-menu__subtitle', '지난번 잠금 상태'),
     status,
-    play,
+    actions,
     el('p', 'parent-menu__finish', FINISH_GUIDE),
+    el('p', 'parent-menu__voice-notice', VOICE_NOTICE),
   );
 
   const apply = (event: Event): void => {
@@ -187,7 +205,7 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
     const current = options.settings.get();
     form.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
       if (input.type === 'radio') {
-        input.checked = current[input.name as 'mode' | 'letterCase'] === input.value;
+        input.checked = current[input.name as 'mode' | 'letterCase' | 'cardOrder'] === input.value;
       } else if (input.type === 'checkbox') {
         input.checked = current[input.name as ToggleName];
       } else if (input.name === 'volume') {
@@ -198,7 +216,9 @@ export function createParentMenu(options: ParentMenuOptions): ParentMenu {
 
   return {
     element,
-    refresh() {
+    refresh(canReplay) {
+      play.hidden = !canReplay;
+      choose.textContent = canReplay ? '다른 놀이 고르기' : '놀이 고르기';
       syncControls();
       renderStatus();
       if (!element.hidden) {

@@ -1,4 +1,4 @@
-import type { Size } from '../render/layout';
+import type { Size } from '../input/holdDetector';
 import { button, el } from './dom';
 
 /** 패널 크기 (screens.css .exit-confirm__panel과 맞춤) */

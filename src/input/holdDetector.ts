@@ -103,6 +103,11 @@ export interface Viewport {
   readonly width: number;
 }
 
+/** 화면이나 그림의 크기 */
+export interface Size extends Viewport {
+  readonly height: number;
+}
+
 export function isInExitCorner(
   point: Point,
   viewport: Viewport,

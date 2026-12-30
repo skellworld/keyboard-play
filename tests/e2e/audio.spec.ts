@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { voiceClipFile } from '../../src/audio/voiceClips';
 
 declare global {
   interface Window {
@@ -10,7 +11,7 @@ declare global {
 const GIYEOK_CLIP = 'ae30-c5ed.ogg';
 const SAM_CLIP = 'c0bc.ogg';
 
-async function startWithAudioSpies(page: Page): Promise<string[]> {
+async function startWithAudioSpies(page: Page, game = '키보드 놀이'): Promise<string[]> {
   // 실제 브라우저 API를 감싸서 무엇이 재생·낭독되는지 기록한다.
   await page.addInitScript(() => {
     window.__audio = { oscillators: 0, clipStarts: 0, spoken: [] };
@@ -50,11 +51,11 @@ async function startWithAudioSpies(page: Page): Promise<string[]> {
     }
   });
   await page.goto('/');
-  await page.getByRole('button', { name: '시작하기' }).click();
+  await page.getByRole('button', { name: game }).click();
   return voiceRequests;
 }
 
-test('키를 누르면 효과음과 함께 MeloTTS 음성 파일로 글자 이름을 읽어 준다', async ({ page }) => {
+test('키를 누르면 효과음과 함께 음성 파일로 글자 이름을 읽어 준다', async ({ page }) => {
   const voiceRequests = await startWithAudioSpies(page);
 
   await page.keyboard.press('KeyR');
@@ -65,6 +66,17 @@ test('키를 누르면 효과음과 함께 MeloTTS 음성 파일로 글자 이�
   expect(voiceRequests.some((url) => url.endsWith(GIYEOK_CLIP))).toBe(true);
   expect(voiceRequests.some((url) => url.endsWith(SAM_CLIP))).toBe(true);
   expect(await page.evaluate(() => window.__audio.oscillators)).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => window.__audio.spoken)).toEqual([]);
+});
+
+test('낱말 카드는 기기 음성이 아니라 음성 파일로 낱말을 읽어 준다', async ({ page }) => {
+  const voiceRequests = await startWithAudioSpies(page, '낱말 카드');
+  await page.getByRole('button', { name: '동물' }).click();
+
+  await expect.poll(() => page.evaluate(() => window.__audio.clipStarts)).toBe(1);
+
+  const word = (await page.locator('.word-card__word').textContent()) ?? '';
+  expect(voiceRequests.some((url) => url.endsWith(`/${voiceClipFile(word)}`))).toBe(true);
   expect(await page.evaluate(() => window.__audio.spoken)).toEqual([]);
 });
 

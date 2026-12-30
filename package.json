@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "아이용 키보드 놀이: 키를 누르면 숫자·영문·한글 자모가 귀엽게 나타나는 웹 앱",
+  "description": "아이 놀이방: 키보드 놀이와 낱말 카드를 골라 노는 아이용 웹 앱",
   "engines": {
     "node": ">=20"
   },
@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "icons": "node scripts/generate-icons.mjs",
+    "photos": "node scripts/convert-card-photos.mjs",
     "voice:texts": "node scripts/export-speech-texts.mjs",
     "test": "vitest run",
     "test:watch": "vitest",

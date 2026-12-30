@@ -13,12 +13,20 @@ function run(events: readonly AppEvent[], from: AppState = INITIAL_APP_STATE): A
 }
 
 describe('reduceApp', () => {
-  it('starts on the start screen', () => {
-    expect(INITIAL_APP_STATE).toEqual({ screen: 'start' });
+  it('starts on the home screen', () => {
+    expect(INITIAL_APP_STATE).toEqual({ screen: 'home' });
   });
 
-  it('goes from start to playing', () => {
+  it('goes from home to playing', () => {
     expect(run([{ type: 'START' }])).toEqual({ screen: 'playing' });
+  });
+
+  it('goes through the category choice to the word cards, and back', () => {
+    const choosing = run([{ type: 'CHOOSE_CARDS' }]);
+
+    expect(choosing).toEqual({ screen: 'category' });
+    expect(reduceApp(choosing, { type: 'START' })).toEqual({ screen: 'playing' });
+    expect(reduceApp(choosing, { type: 'CHOOSE_GAME' })).toEqual({ screen: 'home' });
   });
 
   it('pauses when fullscreen is lost while playing', () => {
@@ -57,7 +65,7 @@ describe('reduceApp', () => {
         { type: 'EXIT_HOLD_COMPLETED', now: 0 },
         { type: 'EXIT_CONFIRMED', now: CONFIRM_EXIT_MS - 1 },
       ]),
-    ).toEqual({ screen: 'parentMenu' });
+    ).toEqual({ screen: 'parentMenu', canReplay: true });
   });
 
   it('refuses a confirmation that arrives at or after the deadline', () => {
@@ -103,11 +111,18 @@ describe('reduceApp', () => {
     expect(state).toEqual({ screen: 'paused' });
   });
 
-  it('opens the parent menu from the start screen', () => {
-    expect(run([{ type: 'OPEN_MENU' }])).toEqual({ screen: 'parentMenu' });
+  it('opens the parent menu from the home screen, with no game to play again', () => {
+    expect(run([{ type: 'OPEN_MENU' }])).toEqual({ screen: 'parentMenu', canReplay: false });
   });
 
-  it('opens the parent menu only from the start screen', () => {
+  it('goes back to choosing a game from the parent menu', () => {
+    const afterPlay: AppState = { screen: 'parentMenu', canReplay: true };
+
+    expect(reduceApp(afterPlay, { type: 'CHOOSE_GAME' })).toEqual({ screen: 'home' });
+    expect(run([{ type: 'OPEN_MENU' }, { type: 'CHOOSE_GAME' }])).toEqual({ screen: 'home' });
+  });
+
+  it('opens the parent menu only from the home screen', () => {
     const playing: AppState = { screen: 'playing' };
 
     expect(reduceApp(playing, { type: 'OPEN_MENU' })).toBe(playing);
@@ -125,14 +140,22 @@ describe('reduceApp', () => {
   });
 
   it.each<[AppState, AppEvent]>([
-    [{ screen: 'start' }, { type: 'RESUME' }],
-    [{ screen: 'start' }, { type: 'EXIT_HOLD_COMPLETED', now: 0 }],
-    [{ screen: 'start' }, { type: 'FULLSCREEN_LOST' }],
+    [{ screen: 'home' }, { type: 'RESUME' }],
+    [{ screen: 'home' }, { type: 'EXIT_HOLD_COMPLETED', now: 0 }],
+    [{ screen: 'home' }, { type: 'FULLSCREEN_LOST' }],
     [{ screen: 'playing' }, { type: 'START' }],
     [{ screen: 'playing' }, { type: 'EXIT_CONFIRMED', now: 0 }],
     [{ screen: 'paused' }, { type: 'FULLSCREEN_LOST' }],
-    [{ screen: 'parentMenu' }, { type: 'FULLSCREEN_LOST' }],
-    [{ screen: 'parentMenu' }, { type: 'TICK', now: 99999 }],
+    [{ screen: 'playing' }, { type: 'CHOOSE_GAME' }],
+    [{ screen: 'playing' }, { type: 'CHOOSE_CARDS' }],
+    [{ screen: 'category' }, { type: 'OPEN_MENU' }],
+    [{ screen: 'paused' }, { type: 'CHOOSE_GAME' }],
+    [{ screen: 'parentMenu', canReplay: false }, { type: 'START' }],
+    [{ screen: 'parentMenu', canReplay: true }, { type: 'FULLSCREEN_LOST' }],
+    [
+      { screen: 'parentMenu', canReplay: true },
+      { type: 'TICK', now: 99999 },
+    ],
   ])('ignores %o + %o', (state, event) => {
     expect(reduceApp(state, event)).toBe(state);
   });
@@ -140,11 +163,11 @@ describe('reduceApp', () => {
 
 describe('acceptsPlayInput', () => {
   it.each<[AppState, boolean]>([
-    [{ screen: 'start' }, false],
+    [{ screen: 'home' }, false],
     [{ screen: 'playing' }, true],
     [{ screen: 'paused' }, false],
     [{ screen: 'confirmExit', deadline: 0, returnTo: 'playing' }, false],
-    [{ screen: 'parentMenu' }, false],
+    [{ screen: 'parentMenu', canReplay: true }, false],
   ])('%o → %s', (state, expected) => {
     expect(acceptsPlayInput(state)).toBe(expected);
   });

@@ -1,4 +1,4 @@
-/* 시작 화면 · 일시정지 · 나가기 확인 · 진행 링 · 부모 메뉴 */
+/* 놀이 선택 · 일시정지 · 나가기 확인 · 진행 링 · 부모 메뉴 */
 
 :root {
   --color-panel: #fffdf9;
@@ -32,15 +32,16 @@ input:focus-visible {
   outline-offset: 3px;
 }
 
-/* 크고 통통한 주 버튼 (시작하기, 다시 놀기) */
-.start-screen__start,
-.parent-menu__play {
-  padding: 0.7em 2.2em;
+/* 크고 통통한 주 버튼 (다시 놀기, 다른 놀이 고르기, 모두 보기) */
+.category-screen__all,
+.parent-menu__play,
+.parent-menu__choose {
+  padding: 0.7em 1.6em;
   border: 0;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--color-primary-top), var(--color-primary));
   color: #fff;
-  font-size: clamp(24px, 4.5vmin, 36px);
+  font-size: clamp(22px, 3.4vmin, 28px);
   font-weight: 800;
   line-height: 1;
   box-shadow:
@@ -51,61 +52,199 @@ input:focus-visible {
     box-shadow 80ms ease-out;
 }
 
-.start-screen__start:active,
-.parent-menu__play:active {
+.category-screen__all:active,
+.parent-menu__play:active,
+.parent-menu__choose:active {
   transform: translateY(4px);
   box-shadow:
     0 2px 0 var(--color-primary-deep),
     var(--shadow-soft);
 }
 
-/* ---------- 시작 화면 ---------- */
+/* ---------- 놀이 선택 · 분야 선택 ---------- */
 
-.start-screen {
+.choice-screen {
   position: fixed;
   inset: 0;
   z-index: 10;
   display: grid;
-  /* 낮은 가로 화면에서도 시작 버튼이 잘리지 않고 스크롤되게 */
-  place-content: safe center;
+  /* 낮은 가로 화면에서도 타일이 잘리지 않고 스크롤되게 */
+  align-content: safe center;
   justify-items: center;
   gap: clamp(18px, 3.5vh, 32px);
   overflow-y: auto;
-  padding: max(64px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  padding: max(68px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
   background: rgb(255 244 230 / 0.97);
   text-align: center;
   touch-action: pan-y;
 }
 
-.start-screen__hero {
-  display: grid;
-  gap: 6px;
-}
-
-.start-screen__emoji {
+.choice-screen__title {
   margin: 0;
-  font-size: clamp(40px, 8vmin, 72px);
-  letter-spacing: 0.15em;
-}
-
-.start-screen__title {
-  margin: 0;
-  color: var(--sprite-c0);
   font-family: var(--font-ui);
-  font-size: clamp(44px, 10vmin, 96px);
+  font-size: clamp(30px, 6.5vmin, 60px);
   font-weight: 900;
   letter-spacing: -0.02em;
-  text-shadow: 0 4px 0 rgb(255 255 255 / 0.9);
 }
 
-.start-screen__lead {
-  margin: 0;
-  color: var(--color-ink-soft);
+/* 버튼이 아니라 돌아왔을 때 읽기 시작할 자리라서 테두리를 그리지 않는다 */
+.choice-screen__title:focus {
+  outline: none;
+}
+
+.choice-screen__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: clamp(16px, 3vmin, 28px);
+  width: min(100%, 760px);
+}
+
+/* 분야 셋: 좁은 화면에서는 위아래로 쌓는다 */
+.choice-screen__tiles--three {
+  grid-template-columns: repeat(3, 1fr);
+  width: min(100%, 900px);
+}
+
+@media (max-width: 599px) {
+  .choice-screen__tiles--three {
+    grid-template-columns: 1fr;
+  }
+}
+
+.picture-tile {
+  /* 그림 크기를 화면이 아니라 타일 너비에 맞춘다 */
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 14px 14px 18px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow:
+    0 6px 0 rgb(59 47 42 / 0.1),
+    var(--shadow-soft);
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out;
+}
+
+.picture-tile:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 rgb(59 47 42 / 0.1),
+    var(--shadow-soft);
+}
+
+.picture-tile__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  height: clamp(120px, 26vmin, 220px);
+  border-radius: 22px;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 15cqi, 56px);
+  line-height: 1;
+}
+
+.picture-tile__art--keyboard {
+  background: #ffe3d6;
+}
+
+.picture-tile__art--cards {
+  background: #d9efe3;
+}
+
+.picture-tile__art--animal {
+  background: var(--card-animal);
+}
+
+.picture-tile__art--vehicle {
+  background: var(--card-vehicle);
+}
+
+.picture-tile__art--food {
+  background: var(--card-food);
+}
+
+.picture-tile__photo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  /* 납작한 타일에서도 얼굴이 잘리지 않게 위쪽을 더 보여 준다 */
+  object-position: 50% 20%;
+  /* 누르기는 타일이 받는다: 사진을 길게 눌러 저장 메뉴가 뜨는 일이 없게 */
+  pointer-events: none;
+}
+
+.picture-tile__title {
+  font-size: clamp(22px, 3.8vmin, 32px);
+  font-weight: 800;
+}
+
+/* 키보드 놀이 그림: 자판 세 개 */
+.art-key {
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 0.36em;
+  background: #fff;
+  color: var(--sprite-c0);
+  box-shadow: 0 0.1em 0 rgb(59 47 42 / 0.16);
+}
+
+.art-key:nth-child(1) {
+  transform: rotate(-6deg);
+}
+
+.art-key:nth-child(2) {
+  color: var(--sprite-c3);
+  transform: translateY(-0.18em);
+}
+
+.art-key:nth-child(3) {
+  transform: rotate(6deg);
+}
+
+/* 낱말 카드 그림: 실제 카드처럼 오른쪽 아래에 낱말 */
+.art-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 84%;
+  aspect-ratio: 1;
+  border-radius: 0.36em;
+  background: #fff;
+  box-shadow: 0 0.1em 0 rgb(59 47 42 / 0.16);
+}
+
+.art-card__picture {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  /* 누르기는 타일이 받는다: 사진을 길게 눌러 저장 메뉴가 뜨는 일이 없게 */
+  pointer-events: none;
+}
+
+.art-card__word {
+  position: absolute;
+  right: -0.5em;
+  bottom: 0.35em;
+  padding: 0.22em 0.55em;
+  border-radius: 999px;
+  background: var(--color-text);
+  color: #fff;
   font-family: var(--font-ui);
-  font-size: clamp(16px, 2.4vmin, 20px);
+  font-size: 0.42em;
+  font-weight: 800;
 }
 
-.start-screen__guide {
+.home-screen__guide {
   max-width: 560px;
   padding: 16px 20px;
   border-radius: 20px;
@@ -117,20 +256,20 @@ input:focus-visible {
   text-align: left;
 }
 
-.start-screen__guide-title {
+.home-screen__guide-title {
   margin: 0 0 6px;
   color: var(--color-text);
   font-weight: 700;
 }
 
-.start-screen__guide-list {
+.home-screen__guide-list {
   margin: 0;
   padding-left: 1.2em;
   line-height: 1.6;
 }
 
-/* 오른쪽 위는 나가기 모서리라서 설정 버튼은 왼쪽 위에 */
-.start-screen__menu {
+/* 오른쪽 위는 나가기 모서리라서 설정·뒤로 버튼은 왼쪽 위에 */
+.choice-screen__corner-button {
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
   left: 16px;
@@ -350,12 +489,30 @@ input:focus-visible {
   font-weight: 600;
 }
 
-.parent-menu__play {
-  display: block;
-  margin-block: 28px 14px;
+.parent-menu__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 14px;
+  margin-block: 28px 18px;
 }
 
-.parent-menu__finish {
+/* 다시 놀 수 있을 때는 "다시 놀기"가 주 버튼, 놀이 고르기는 흰 보조 버튼 */
+.parent-menu__play:not([hidden]) + .parent-menu__choose {
+  background: var(--color-panel);
+  color: var(--color-text);
+  box-shadow:
+    0 6px 0 rgb(59 47 42 / 0.12),
+    var(--shadow-soft);
+}
+
+.parent-menu__play:not([hidden]) + .parent-menu__choose:active {
+  box-shadow:
+    0 2px 0 rgb(59 47 42 / 0.12),
+    var(--shadow-soft);
+}
+
+.parent-menu__finish,
+.parent-menu__voice-notice {
   color: var(--color-ink-soft);
   font-size: 13px;
   line-height: 1.6;

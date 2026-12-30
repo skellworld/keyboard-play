@@ -1,4 +1,5 @@
-import type { DisplayMode, LetterCase } from '../input/keymap';
+import type { CardOrder } from '../games/cards/deck';
+import type { DisplayMode, LetterCase } from '../games/keyboard/keymap';
 
 export interface Settings {
   readonly mode: DisplayMode;
@@ -7,7 +8,9 @@ export interface Settings {
   /** 0 ~ 1 */
   readonly volume: number;
   readonly speechOn: boolean;
+  /** 키보드 놀이에서 화면 터치에 반응할지 (낱말 카드는 터치로 넘기므로 해당 없음) */
   readonly touchOn: boolean;
+  readonly cardOrder: CardOrder;
 }
 
 export const SETTINGS_STORAGE_KEY = 'kids-keyboard.settings.v1';
@@ -19,10 +22,12 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   volume: 0.7,
   speechOn: true,
   touchOn: true,
+  cardOrder: 'shuffled',
 });
 
 const DISPLAY_MODES: readonly DisplayMode[] = ['number-hangul', 'number-latin', 'latin-hangul'];
 const LETTER_CASES: readonly LetterCase[] = ['upper', 'lower'];
+const CARD_ORDERS: readonly CardOrder[] = ['shuffled', 'fixed'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,6 +60,7 @@ export function parseSettings(raw: unknown): Settings {
     volume: unitIntervalOr(raw.volume, DEFAULT_SETTINGS.volume),
     speechOn: booleanOr(raw.speechOn, DEFAULT_SETTINGS.speechOn),
     touchOn: booleanOr(raw.touchOn, DEFAULT_SETTINGS.touchOn),
+    cardOrder: oneOf(raw.cardOrder, CARD_ORDERS, DEFAULT_SETTINGS.cardOrder),
   };
 }
 

@@ -1,0 +1,237 @@
+/* 낱말 카드 */
+
+:root {
+  --card-animal: #d9efe3;
+  --card-vehicle: #d8e8fb;
+  --card-food: #ffe3d6;
+  --duration-flip: 260ms; /* cardInput.ts FLIP_INTERVAL_MS보다 짧게 */
+}
+
+/* 카드는 항상 정사각형. 남는 자리에 버튼과 나가기 모서리(80px)가 들어가 카드를 가리지 않는다. */
+.cards {
+  --arrow-size: clamp(64px, 13vmin, 104px);
+  --card-size: min(100dvw - 2 * var(--arrow-size) - 72px, 100dvh - 84px);
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 20px 12px 64px; /* 아래는 부모 안내 문구 자리 */
+  overflow: hidden;
+}
+
+.cards__frame {
+  width: var(--card-size);
+  height: var(--card-size);
+}
+
+/* 세로 화면: 카드를 크게, 버튼은 엄지가 닿는 아래로 */
+@media (max-aspect-ratio: 1/1) {
+  .cards {
+    --card-size: min(100dvw - 32px, 100dvh - var(--arrow-size) - 190px);
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 24px 0;
+    padding: 84px 16px 76px; /* 위는 나가기 모서리 자리 */
+  }
+
+  .cards__frame {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+
+/* ---------- 카드 ---------- */
+
+.word-card,
+.cards__finish {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 9%;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  /* 글자 크기를 카드에 맞춘다 (1em = 카드의 12%) */
+  font-size: calc(var(--card-size) * 0.12);
+  line-height: 1;
+  box-shadow: var(--shadow-soft);
+  animation: card-in var(--duration-flip) var(--ease-fly) both;
+}
+
+.word-card--animal {
+  background: var(--card-animal);
+}
+
+.word-card--vehicle {
+  background: var(--card-vehicle);
+}
+
+.word-card--food {
+  background: var(--card-food);
+}
+
+.word-card--from-next {
+  --from: 12%;
+}
+
+.word-card--from-previous {
+  --from: -12%;
+}
+
+.word-card--from-turn {
+  animation-name: card-turn;
+}
+
+.word-card__picture {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  /* 누르기와 밀기는 카드가 받는다: 사진을 길게 눌러 저장 메뉴가 뜨는 일이 없게 */
+  pointer-events: none;
+}
+
+/* 이름표: 사진 색과 상관없이 읽히도록 흰 바탕 */
+.word-card__word {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  padding: 0.3em 0.5em 0.16em; /* Jua는 글자가 위로 치우쳐 있다 */
+  border-radius: 0.45em;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(59 47 42 / 0.18);
+}
+
+/* 낱말을 크게: 사진을 못 불러온 카드와, 위아래로 밀어 뒤집은 낱말 면 */
+.word-card--large-word {
+  align-content: center;
+}
+
+.word-card--large-word .word-card__word {
+  position: static;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  /* 다섯 글자부터 카드 너비에 맞게 줄인다 (--letters는 cardView.ts) */
+  font-size: min(2.1em, 8.4em / var(--letters));
+  white-space: nowrap;
+}
+
+.word-card__english {
+  margin-top: 0.35em;
+  color: var(--color-ink-soft);
+  font-size: min(1.1em, 14.5em / var(--letters));
+  white-space: nowrap;
+}
+
+@keyframes card-in {
+  from {
+    transform: translateX(var(--from, 0)) scale(0.94);
+    opacity: 0;
+  }
+}
+
+@keyframes card-turn {
+  from {
+    transform: perspective(900px) rotateX(70deg);
+    opacity: 0;
+  }
+}
+
+/* ---------- 앞뒤 버튼 ---------- */
+
+.cards__arrow {
+  display: grid;
+  place-items: center;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-panel);
+  box-shadow:
+    0 5px 0 rgb(59 47 42 / 0.12),
+    var(--shadow-soft);
+  transition:
+    transform 80ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.cards__arrow::before {
+  content: '';
+  width: 30%;
+  height: 30%;
+  border: solid var(--color-primary);
+  border-width: 0 clamp(6px, 1.2vmin, 10px) clamp(6px, 1.2vmin, 10px) 0;
+  border-radius: 12%;
+  transform: translateX(-25%) rotate(-45deg);
+}
+
+.cards__previous::before {
+  transform: translateX(25%) rotate(135deg);
+}
+
+.cards__arrow:active {
+  transform: translateY(4px);
+}
+
+/* 첫 카드에서는 뒤로 갈 곳이 없다. 자리는 그대로 두어 다른 것이 움직이지 않게 한다. */
+.cards__arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 다 봤어요 ---------- */
+
+.cards__finish {
+  align-content: center;
+  gap: 0.6em;
+  background: var(--color-panel);
+}
+
+.cards__stars {
+  display: flex;
+}
+
+.cards__star {
+  font-size: 1em;
+  animation: char-pop var(--duration-pop) var(--ease-pop) both;
+}
+
+.cards__star:nth-child(2) {
+  margin-top: -0.4em;
+  animation-delay: 120ms;
+}
+
+.cards__star:nth-child(3) {
+  margin-top: -0.65em;
+  animation-delay: 240ms;
+}
+
+.cards__star:nth-child(4) {
+  margin-top: -0.4em;
+  animation-delay: 360ms;
+}
+
+.cards__star:nth-child(5) {
+  animation-delay: 480ms;
+}
+
+.cards__finish-text {
+  font-size: 1.4em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-card,
+  .cards__finish,
+  .cards__star {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}

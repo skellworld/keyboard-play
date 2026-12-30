@@ -1,12 +1,16 @@
-# 키보드 놀이
+# 아이 놀이방
 
-아이(2~3세)가 키보드를 누르면 숫자·영문·한글 자모가 귀엽게 나타나는 웹 앱. 갤럭시 태블릿과 Windows PC에서 전체화면으로 실행한다.
+아이(2~3세)와 함께 놀이를 골라 노는 웹 앱. 갤럭시 태블릿과 Windows PC에서 전체화면으로 실행한다.
+
+- **키보드 놀이**: 키를 누르면 숫자·영문·한글 자모가 귀엽게 나타나고 이름을 읽어 준다.
+- **낱말 카드**: 동물, 탈것, 과일·채소 사진 150장(분야마다 50장)과 낱말을 하나씩 넘겨 보며 듣는다. 위아래로 밀면 큰 낱말과 영어가 나온다.
 
 ## 문서
 
 - [요구사항](docs/01-requirements.md)
 - [구현 계획](docs/02-plan.md)
 - [스파이크 결과](docs/03-spike-results.md)
+- [설계: 놀이 선택 화면 + 낱말 카드](docs/04-word-cards-design.md)
 
 ## 개발
 
@@ -18,11 +22,13 @@ npm run check      # 타입 검사 + 린트 + 포맷 검사 + 테스트(커버�
 npm run e2e        # Playwright (설치된 Chrome 사용)
 npm run build
 npm run icons      # 앱 아이콘 다시 만들기 (scripts/generate-icons.mjs)
+npm run photos -- <폴더>  # 낱말 카드 사진 만들기 (scripts/convert-card-photos.mjs)
 ```
 
 ## 음성
 
-글자 이름은 [MeloTTS](https://github.com/myshell-ai/MeloTTS)로 미리 만든 `public/voice/*.ogg`를 재생한다.
+글자 이름과 낱말은 [Supertonic 3](https://github.com/supertone-oss-archive/supertonic)로 미리 만든 `public/voice/*.ogg`를 재생한다.
+**컴퓨터가 만든 음성이며 사람이 녹음한 것이 아니다.**
 읽는 말을 바꾸면 [tools/tts/README.md](tools/tts/README.md)대로 다시 만든다.
 
 ## 배포 (GitHub Pages)

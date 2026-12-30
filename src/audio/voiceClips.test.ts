@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Speaker } from './speech';
-import { allSpeechTexts } from '../content/glyphs';
+import { WORD_CARDS } from '../games/cards/cardData';
+import { allSpeechTexts } from '../games/keyboard/glyphs';
 import {
   CLIP_GAIN,
   createClipPlayer,
@@ -9,13 +10,14 @@ import {
   voiceClipFile,
 } from './voiceClips';
 
-describe('bundled MeloTTS clips (public/voice)', () => {
+describe('bundled voice clips (public/voice)', () => {
   const bundled = Object.keys(import.meta.glob('/public/voice/*.ogg')).map(
     (path) => path.split('/').pop() ?? '',
   );
 
-  it('has a clip for every spoken name and no leftovers', () => {
-    const expected = allSpeechTexts().map(voiceClipFile);
+  it('has a clip for every letter name and card word, and no leftovers', () => {
+    const texts = new Set([...allSpeechTexts(), ...WORD_CARDS.map(({ word }) => word)]);
+    const expected = [...texts].map(voiceClipFile);
 
     expect([...bundled].sort()).toEqual([...expected].sort());
   });
@@ -231,7 +233,7 @@ function fakePlayer(results: boolean[]) {
 }
 
 describe('createClipSpeaker', () => {
-  it('speaks with the MeloTTS clips, one per word', async () => {
+  it('speaks with the bundled clips, one per word', async () => {
     const player = fakePlayer([true]);
     const fallback = fakeSpeaker();
     const speaker = createClipSpeaker(player, fallback);

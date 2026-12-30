@@ -1,5 +1,5 @@
 /**
- * MeloTTS로 미리 만든 글자 이름 음성 파일 (public/voice/*.ogg) 재생.
+ * Supertonic 3로 미리 만든 글자 이름·낱말 음성 파일 (public/voice/*.ogg) 재생.
  * - 기기마다 같은 목소리, 인터넷·기기 음성 없이도 동작 (파일은 오프라인 저장 대상).
  * - 새 글자가 오면 지금 소리를 끊고 가장 최근 것만 재생한다 (FR-08a).
  * - 파일을 못 쓰면 기기 내장 음성으로 대신 읽는다 (createClipSpeaker).
@@ -189,7 +189,7 @@ export function createClipPlayer(options: ClipPlayerOptions): ClipPlayer {
 }
 
 /**
- * MeloTTS 음성 파일로 읽고, 파일을 못 쓰면 기기 내장 음성(fallback)으로 대신 읽는 Speaker.
+ * 미리 만든 음성 파일로 읽고, 파일을 못 쓰면 기기 내장 음성(fallback)으로 대신 읽는 Speaker.
  * "알 기역"처럼 여러 낱말이면 낱말마다 파일을 이어 재생한다.
  */
 export function createClipSpeaker(player: ClipPlayer, fallback: Speaker): Speaker {

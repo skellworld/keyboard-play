@@ -254,5 +254,605 @@
   {
     "text": "으",
     "file": "c73c.ogg"
+  },
+  {
+    "text": "강아지",
+    "file": "ac15-c544-c9c0.ogg"
+  },
+  {
+    "text": "고양이",
+    "file": "ace0-c591-c774.ogg"
+  },
+  {
+    "text": "토끼",
+    "file": "d1a0-b07c.ogg"
+  },
+  {
+    "text": "곰",
+    "file": "acf0.ogg"
+  },
+  {
+    "text": "사자",
+    "file": "c0ac-c790.ogg"
+  },
+  {
+    "text": "호랑이",
+    "file": "d638-b791-c774.ogg"
+  },
+  {
+    "text": "코끼리",
+    "file": "cf54-b07c-b9ac.ogg"
+  },
+  {
+    "text": "기린",
+    "file": "ae30-b9b0.ogg"
+  },
+  {
+    "text": "원숭이",
+    "file": "c6d0-c22d-c774.ogg"
+  },
+  {
+    "text": "판다",
+    "file": "d310-b2e4.ogg"
+  },
+  {
+    "text": "돼지",
+    "file": "b3fc-c9c0.ogg"
+  },
+  {
+    "text": "소",
+    "file": "c18c.ogg"
+  },
+  {
+    "text": "말",
+    "file": "b9d0.ogg"
+  },
+  {
+    "text": "양",
+    "file": "c591.ogg"
+  },
+  {
+    "text": "닭",
+    "file": "b2ed.ogg"
+  },
+  {
+    "text": "오리",
+    "file": "c624-b9ac.ogg"
+  },
+  {
+    "text": "펭귄",
+    "file": "d3ad-adc4.ogg"
+  },
+  {
+    "text": "거북이",
+    "file": "ac70-bd81-c774.ogg"
+  },
+  {
+    "text": "물고기",
+    "file": "bb3c-ace0-ae30.ogg"
+  },
+  {
+    "text": "나비",
+    "file": "b098-be44.ogg"
+  },
+  {
+    "text": "여우",
+    "file": "c5ec-c6b0.ogg"
+  },
+  {
+    "text": "사슴",
+    "file": "c0ac-c2b4.ogg"
+  },
+  {
+    "text": "다람쥐",
+    "file": "b2e4-b78c-c950.ogg"
+  },
+  {
+    "text": "고슴도치",
+    "file": "ace0-c2b4-b3c4-ce58.ogg"
+  },
+  {
+    "text": "햄스터",
+    "file": "d584-c2a4-d130.ogg"
+  },
+  {
+    "text": "하마",
+    "file": "d558-b9c8.ogg"
+  },
+  {
+    "text": "코뿔소",
+    "file": "cf54-bfd4-c18c.ogg"
+  },
+  {
+    "text": "얼룩말",
+    "file": "c5bc-b8e9-b9d0.ogg"
+  },
+  {
+    "text": "낙타",
+    "file": "b099-d0c0.ogg"
+  },
+  {
+    "text": "캥거루",
+    "file": "cea5-ac70-b8e8.ogg"
+  },
+  {
+    "text": "코알라",
+    "file": "cf54-c54c-b77c.ogg"
+  },
+  {
+    "text": "염소",
+    "file": "c5fc-c18c.ogg"
+  },
+  {
+    "text": "고릴라",
+    "file": "ace0-b9b4-b77c.ogg"
+  },
+  {
+    "text": "악어",
+    "file": "c545-c5b4.ogg"
+  },
+  {
+    "text": "개구리",
+    "file": "ac1c-ad6c-b9ac.ogg"
+  },
+  {
+    "text": "고래",
+    "file": "ace0-b798.ogg"
+  },
+  {
+    "text": "돌고래",
+    "file": "b3cc-ace0-b798.ogg"
+  },
+  {
+    "text": "상어",
+    "file": "c0c1-c5b4.ogg"
+  },
+  {
+    "text": "문어",
+    "file": "bb38-c5b4.ogg"
+  },
+  {
+    "text": "게",
+    "file": "ac8c.ogg"
+  },
+  {
+    "text": "달팽이",
+    "file": "b2ec-d33d-c774.ogg"
+  },
+  {
+    "text": "벌",
+    "file": "bc8c.ogg"
+  },
+  {
+    "text": "무당벌레",
+    "file": "bb34-b2f9-bc8c-b808.ogg"
+  },
+  {
+    "text": "잠자리",
+    "file": "c7a0-c790-b9ac.ogg"
+  },
+  {
+    "text": "독수리",
+    "file": "b3c5-c218-b9ac.ogg"
+  },
+  {
+    "text": "부엉이",
+    "file": "bd80-c5c9-c774.ogg"
+  },
+  {
+    "text": "타조",
+    "file": "d0c0-c870.ogg"
+  },
+  {
+    "text": "앵무새",
+    "file": "c575-bb34-c0c8.ogg"
+  },
+  {
+    "text": "공작",
+    "file": "acf5-c791.ogg"
+  },
+  {
+    "text": "병아리",
+    "file": "bcd1-c544-b9ac.ogg"
+  },
+  {
+    "text": "자동차",
+    "file": "c790-b3d9-cc28.ogg"
+  },
+  {
+    "text": "버스",
+    "file": "bc84-c2a4.ogg"
+  },
+  {
+    "text": "택시",
+    "file": "d0dd-c2dc.ogg"
+  },
+  {
+    "text": "트럭",
+    "file": "d2b8-b7ed.ogg"
+  },
+  {
+    "text": "소방차",
+    "file": "c18c-bc29-cc28.ogg"
+  },
+  {
+    "text": "경찰차",
+    "file": "acbd-cc30-cc28.ogg"
+  },
+  {
+    "text": "구급차",
+    "file": "ad6c-ae09-cc28.ogg"
+  },
+  {
+    "text": "굴착기",
+    "file": "ad74-cc29-ae30.ogg"
+  },
+  {
+    "text": "기차",
+    "file": "ae30-cc28.ogg"
+  },
+  {
+    "text": "지하철",
+    "file": "c9c0-d558-cca0.ogg"
+  },
+  {
+    "text": "비행기",
+    "file": "be44-d589-ae30.ogg"
+  },
+  {
+    "text": "헬리콥터",
+    "file": "d5ec-b9ac-cf65-d130.ogg"
+  },
+  {
+    "text": "배",
+    "file": "bc30.ogg"
+  },
+  {
+    "text": "자전거",
+    "file": "c790-c804-ac70.ogg"
+  },
+  {
+    "text": "오토바이",
+    "file": "c624-d1a0-bc14-c774.ogg"
+  },
+  {
+    "text": "유모차",
+    "file": "c720-baa8-cc28.ogg"
+  },
+  {
+    "text": "킥보드",
+    "file": "d0a5-bcf4-b4dc.ogg"
+  },
+  {
+    "text": "우주선",
+    "file": "c6b0-c8fc-c120.ogg"
+  },
+  {
+    "text": "휠체어",
+    "file": "d720-ccb4-c5b4.ogg"
+  },
+  {
+    "text": "쓰레기차",
+    "file": "c4f0-b808-ae30-cc28.ogg"
+  },
+  {
+    "text": "덤프트럭",
+    "file": "b364-d504-d2b8-b7ed.ogg"
+  },
+  {
+    "text": "레미콘",
+    "file": "b808-bbf8-cf58.ogg"
+  },
+  {
+    "text": "불도저",
+    "file": "bd88-b3c4-c800.ogg"
+  },
+  {
+    "text": "지게차",
+    "file": "c9c0-ac8c-cc28.ogg"
+  },
+  {
+    "text": "크레인",
+    "file": "d06c-b808-c778.ogg"
+  },
+  {
+    "text": "로드롤러",
+    "file": "b85c-b4dc-b864-b7ec.ogg"
+  },
+  {
+    "text": "트랙터",
+    "file": "d2b8-b799-d130.ogg"
+  },
+  {
+    "text": "콤바인",
+    "file": "cf64-bc14-c778.ogg"
+  },
+  {
+    "text": "견인차",
+    "file": "acac-c778-cc28.ogg"
+  },
+  {
+    "text": "사다리차",
+    "file": "c0ac-b2e4-b9ac-cc28.ogg"
+  },
+  {
+    "text": "스쿨버스",
+    "file": "c2a4-cfe8-bc84-c2a4.ogg"
+  },
+  {
+    "text": "이층버스",
+    "file": "c774-ce35-bc84-c2a4.ogg"
+  },
+  {
+    "text": "캠핑카",
+    "file": "cea0-d551-ce74.ogg"
+  },
+  {
+    "text": "오픈카",
+    "file": "c624-d508-ce74.ogg"
+  },
+  {
+    "text": "경주차",
+    "file": "acbd-c8fc-cc28.ogg"
+  },
+  {
+    "text": "제설차",
+    "file": "c81c-c124-cc28.ogg"
+  },
+  {
+    "text": "증기기관차",
+    "file": "c99d-ae30-ae30-ad00-cc28.ogg"
+  },
+  {
+    "text": "트램",
+    "file": "d2b8-b7a8.ogg"
+  },
+  {
+    "text": "모노레일",
+    "file": "baa8-b178-b808-c77c.ogg"
+  },
+  {
+    "text": "케이블카",
+    "file": "cf00-c774-be14-ce74.ogg"
+  },
+  {
+    "text": "마차",
+    "file": "b9c8-cc28.ogg"
+  },
+  {
+    "text": "돛단배",
+    "file": "b3db-b2e8-bc30.ogg"
+  },
+  {
+    "text": "카누",
+    "file": "ce74-b204.ogg"
+  },
+  {
+    "text": "모터보트",
+    "file": "baa8-d130-bcf4-d2b8.ogg"
+  },
+  {
+    "text": "잠수함",
+    "file": "c7a0-c218-d568.ogg"
+  },
+  {
+    "text": "열기구",
+    "file": "c5f4-ae30-ad6c.ogg"
+  },
+  {
+    "text": "비행선",
+    "file": "be44-d589-c120.ogg"
+  },
+  {
+    "text": "로켓",
+    "file": "b85c-cf13.ogg"
+  },
+  {
+    "text": "스노모빌",
+    "file": "c2a4-b178-baa8-be4c.ogg"
+  },
+  {
+    "text": "스케이트보드",
+    "file": "c2a4-cf00-c774-d2b8-bcf4-b4dc.ogg"
+  },
+  {
+    "text": "사과",
+    "file": "c0ac-acfc.ogg"
+  },
+  {
+    "text": "바나나",
+    "file": "bc14-b098-b098.ogg"
+  },
+  {
+    "text": "딸기",
+    "file": "b538-ae30.ogg"
+  },
+  {
+    "text": "포도",
+    "file": "d3ec-b3c4.ogg"
+  },
+  {
+    "text": "수박",
+    "file": "c218-bc15.ogg"
+  },
+  {
+    "text": "귤",
+    "file": "ade4.ogg"
+  },
+  {
+    "text": "복숭아",
+    "file": "bcf5-c22d-c544.ogg"
+  },
+  {
+    "text": "참외",
+    "file": "cc38-c678.ogg"
+  },
+  {
+    "text": "토마토",
+    "file": "d1a0-b9c8-d1a0.ogg"
+  },
+  {
+    "text": "당근",
+    "file": "b2f9-adfc.ogg"
+  },
+  {
+    "text": "오이",
+    "file": "c624-c774.ogg"
+  },
+  {
+    "text": "감자",
+    "file": "ac10-c790.ogg"
+  },
+  {
+    "text": "고구마",
+    "file": "ace0-ad6c-b9c8.ogg"
+  },
+  {
+    "text": "양파",
+    "file": "c591-d30c.ogg"
+  },
+  {
+    "text": "호박",
+    "file": "d638-bc15.ogg"
+  },
+  {
+    "text": "옥수수",
+    "file": "c625-c218-c218.ogg"
+  },
+  {
+    "text": "배추",
+    "file": "bc30-cd94.ogg"
+  },
+  {
+    "text": "오렌지",
+    "file": "c624-b80c-c9c0.ogg"
+  },
+  {
+    "text": "레몬",
+    "file": "b808-baac.ogg"
+  },
+  {
+    "text": "키위",
+    "file": "d0a4-c704.ogg"
+  },
+  {
+    "text": "파인애플",
+    "file": "d30c-c778-c560-d50c.ogg"
+  },
+  {
+    "text": "망고",
+    "file": "b9dd-ace0.ogg"
+  },
+  {
+    "text": "체리",
+    "file": "ccb4-b9ac.ogg"
+  },
+  {
+    "text": "블루베리",
+    "file": "be14-b8e8-bca0-b9ac.ogg"
+  },
+  {
+    "text": "자두",
+    "file": "c790-b450.ogg"
+  },
+  {
+    "text": "감",
+    "file": "ac10.ogg"
+  },
+  {
+    "text": "멜론",
+    "file": "ba5c-b860.ogg"
+  },
+  {
+    "text": "코코넛",
+    "file": "cf54-cf54-b11b.ogg"
+  },
+  {
+    "text": "석류",
+    "file": "c11d-b958.ogg"
+  },
+  {
+    "text": "무화과",
+    "file": "bb34-d654-acfc.ogg"
+  },
+  {
+    "text": "살구",
+    "file": "c0b4-ad6c.ogg"
+  },
+  {
+    "text": "용과",
+    "file": "c6a9-acfc.ogg"
+  },
+  {
+    "text": "아보카도",
+    "file": "c544-bcf4-ce74-b3c4.ogg"
+  },
+  {
+    "text": "산딸기",
+    "file": "c0b0-b538-ae30.ogg"
+  },
+  {
+    "text": "자몽",
+    "file": "c790-babd.ogg"
+  },
+  {
+    "text": "무",
+    "file": "bb34.ogg"
+  },
+  {
+    "text": "마늘",
+    "file": "b9c8-b298.ogg"
+  },
+  {
+    "text": "대파",
+    "file": "b300-d30c.ogg"
+  },
+  {
+    "text": "고추",
+    "file": "ace0-cd94.ogg"
+  },
+  {
+    "text": "파프리카",
+    "file": "d30c-d504-b9ac-ce74.ogg"
+  },
+  {
+    "text": "가지",
+    "file": "ac00-c9c0.ogg"
+  },
+  {
+    "text": "상추",
+    "file": "c0c1-cd94.ogg"
+  },
+  {
+    "text": "시금치",
+    "file": "c2dc-ae08-ce58.ogg"
+  },
+  {
+    "text": "양배추",
+    "file": "c591-bc30-cd94.ogg"
+  },
+  {
+    "text": "브로콜리",
+    "file": "be0c-b85c-cf5c-b9ac.ogg"
+  },
+  {
+    "text": "버섯",
+    "file": "bc84-c12f.ogg"
+  },
+  {
+    "text": "완두콩",
+    "file": "c644-b450-cf69.ogg"
+  },
+  {
+    "text": "콩나물",
+    "file": "cf69-b098-bb3c.ogg"
+  },
+  {
+    "text": "애호박",
+    "file": "c560-d638-bc15.ogg"
+  },
+  {
+    "text": "생강",
+    "file": "c0dd-ac15.ogg"
   }
 ]
